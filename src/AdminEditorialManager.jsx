@@ -19,7 +19,7 @@ const EMPTY = {
   parent_id: "", status: "draft", sort_order: 0, metadata: {}
 };
 const slugify = value => value.toLowerCase().normalize("NFD")
-  .replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export default function AdminEditorialManager({ items = [], onItemsChange, onMessage }) {
   const [form, setForm] = useState(EMPTY);
