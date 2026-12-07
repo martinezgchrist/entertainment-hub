@@ -17,17 +17,17 @@ const categories = [
   { id: "curiosities", label: "Curiosidades", icon: Lightbulb },
 ];
 const initialItems = [
-  { id: "steam", title: "Steam", category: "gaming", type: "Plataforma", description: "Descubre videojuegos, ofertas, reseñas y comunidades.", url: "https://store.steampowered.com/", tag: "Gaming" },
-  { id: "ign", title: "IGN Guides", category: "gaming", type: "Guías", description: "Guías, consejos y recorridos para tus videojuegos favoritos.", url: "https://www.ign.com/wikis", tag: "Gaming" },
-  { id: "imdb", title: "IMDb", category: "movies", type: "Base de datos", description: "Explora películas, series, reparto, valoraciones y novedades.", url: "https://www.imdb.com/", tag: "Cine" },
-  { id: "rotten", title: "Rotten Tomatoes", category: "movies", type: "Crítica", description: "Consulta críticas y valoraciones de películas y series.", url: "https://www.rottentomatoes.com/", tag: "Cine" },
-  { id: "bandcamp", title: "Bandcamp", category: "music", type: "Música", description: "Encuentra artistas independientes y nuevos sonidos.", url: "https://bandcamp.com/", tag: "Música" },
-  { id: "npr", title: "NPR Music", category: "music", type: "Sesiones", description: "Sesiones en vivo, entrevistas y descubrimientos musicales.", url: "https://www.npr.org/music/", tag: "Música" },
-  { id: "9gag", title: "9GAG", category: "humor", type: "Comunidad", description: "Memes, publicaciones y contenido ligero de internet.", url: "https://9gag.com/", tag: "Humor" },
-  { id: "freecodecamp", title: "freeCodeCamp", category: "tutorials", type: "Aprendizaje", description: "Tutoriales y cursos gratuitos de programación y tecnología.", url: "https://www.freecodecamp.org/", tag: "Aprende" },
-  { id: "youtube", title: "YouTube", category: "tutorials", type: "Videos", description: "Explora tutoriales, canales y contenido audiovisual.", url: "https://www.youtube.com/", tag: "Videos" },
-  { id: "atlas", title: "Atlas Obscura", category: "curiosities", type: "Exploración", description: "Lugares, historias y curiosidades poco conocidas.", url: "https://www.atlasobscura.com/", tag: "Curiosidades" },
-  { id: "teded", title: "TED-Ed", category: "curiosities", type: "Educación", description: "Videos animados y lecciones sobre ideas fascinantes.", url: "https://ed.ted.com/", tag: "Ideas" },
+  { id: "steam", title: "Steam", category: "gaming", topic: "Juegos de PC", type: "Plataforma", description: "Descubre videojuegos, ofertas, reseñas y comunidades.", url: "https://store.steampowered.com/", tag: "Gaming" },
+  { id: "ign", title: "IGN Guides", category: "gaming", topic: "Guías y walkthroughs", type: "Guías", description: "Guías, consejos y recorridos para tus videojuegos favoritos.", url: "https://www.ign.com/wikis", tag: "Gaming" },
+  { id: "imdb", title: "IMDb", category: "movies", topic: "Películas y series", type: "Base de datos", description: "Explora películas, series, reparto, valoraciones y novedades.", url: "https://www.imdb.com/", tag: "Cine" },
+  { id: "rotten", title: "Rotten Tomatoes", category: "movies", topic: "Crítica cinematográfica", type: "Crítica", description: "Consulta críticas y valoraciones de películas y series.", url: "https://www.rottentomatoes.com/", tag: "Cine" },
+  { id: "bandcamp", title: "Bandcamp", category: "music", topic: "Música independiente", type: "Música", description: "Encuentra artistas independientes y nuevos sonidos.", url: "https://bandcamp.com/", tag: "Música" },
+  { id: "npr", title: "NPR Music", category: "music", topic: "Sesiones en vivo", type: "Sesiones", description: "Sesiones en vivo, entrevistas y descubrimientos musicales.", url: "https://www.npr.org/music/", tag: "Música" },
+  { id: "9gag", title: "9GAG", category: "humor", topic: "Memes y cultura digital", type: "Comunidad", description: "Memes, publicaciones y contenido ligero de internet.", url: "https://9gag.com/", tag: "Humor" },
+  { id: "freecodecamp", title: "freeCodeCamp", category: "tutorials", topic: "Programación", type: "Aprendizaje", description: "Tutoriales y cursos gratuitos de programación y tecnología.", url: "https://www.freecodecamp.org/", tag: "Aprende" },
+  { id: "youtube", title: "YouTube", category: "tutorials", topic: "Video tutoriales", type: "Videos", description: "Explora tutoriales, canales y contenido audiovisual.", url: "https://www.youtube.com/", tag: "Videos" },
+  { id: "atlas", title: "Atlas Obscura", category: "curiosities", topic: "Lugares e historias insólitas", type: "Exploración", description: "Lugares, historias y curiosidades poco conocidas.", url: "https://www.atlasobscura.com/", tag: "Curiosidades" },
+  { id: "teded", title: "TED-Ed", category: "curiosities", topic: "Ciencia e ideas", type: "Educación", description: "Videos animados y lecciones sobre ideas fascinantes.", url: "https://ed.ted.com/", tag: "Ideas" },
 ];
 
 const appLibrary = [
@@ -160,6 +160,8 @@ function App() {
     return matchesCategory && matchesTopic && matchesQuery && (type === "all" || item.type === type) && (!showFavorites || favorites.includes(item.id));
   }), [items, category, topic, query, type, showFavorites, favorites]);
   const types = [...new Set(items.map((item) => item.type))];
+  const selectedCategory = categories.find((entry) => entry.id === category);
+  const availableTopics = [...new Set(items.filter((item) => category === "all" || item.category === category).map((item) => item.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
   const startVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) { setVoiceMessage("La búsqueda por voz no está disponible en este navegador. Prueba Chrome o Edge."); return; }
@@ -224,7 +226,7 @@ function App() {
       <section className="discover">
         <div className="section-heading"><div><span className="eyebrow muted">EXPLORA A TU MANERA</span><h2>Descubre contenido</h2></div><span className="result-count">{visible.length} recursos</span></div>
         <CategoryGallery categories={categories} activeCategory={category} onSelect={(id) => { setCategory(id); setTopic("all"); }} />
-        <div className="topic-area"><span className="topic-label">TEMAS DESTACADOS</span><div className="topic-nav"><button className={`topic-chip ${topic==="all"?"selected":""}`} onClick={()=>setTopic("all")}>Todos los temas</button>{topicNames.map((name)=><button key={name} className={`topic-chip ${topic===name?"selected":""}`} onClick={()=>setTopic(topic===name?"all":name)}>{name}</button>)}</div></div>
+        <div className="topic-area"><div className="topic-heading"><span className="topic-label">{category === "all" ? "EXPLORA POR SUBTEMAS" : `SUBTEMAS DE ${selectedCategory?.label?.toUpperCase() || "LA CATEGORÍA"}`}</span>{category !== "all" && <button className="topic-back" onClick={() => { setCategory("all"); setTopic("all"); }}>Ver todas las categorías</button>}</div><p className="topic-description">{category === "all" ? "Elige una categoría para descubrir sus temas y colecciones." : `Selecciona un tema para ver recursos, guías y contenido relacionado con ${selectedCategory?.label}.`}</p><div className="topic-nav"><button className={`topic-chip ${topic==="all"?"selected":""}`} onClick={()=>setTopic("all")}>Todos los temas</button>{availableTopics.map((name)=><button key={name} className={`topic-chip ${topic===name?"selected":""}`} onClick={()=>setTopic(topic===name?"all":name)}>{name}</button>)}</div></div>
         <div className="filters"><span>Filtrar por tipo</span><select value={type} onChange={(e)=>setType(e.target.value)}><option value="all">Todos los tipos</option>{types.map((t)=><option key={t}>{t}</option>)}</select>{showFavorites&&<button className="clear-filter" onClick={()=>setShowFavorites(false)}>Quitar filtro de favoritos <X size={14}/></button>}</div>
         {visible.length ? <div className="resource-grid">{visible.map((item)=>{const categoryInfo=categories.find((entry)=>entry.id===item.category);const Icon=categoryInfo?.icon||Sparkles;return <article className="resource-card" key={item.id}>
           <div className="resource-image" style={{ backgroundImage: 'linear-gradient(0deg, rgba(9,12,18,.78), rgba(9,12,18,.02)), url("' + (topicVisuals[item.topic] || categoryVisuals[item.category]?.image || categoryVisuals.all.image) + '")' }}><span className="image-category">{item.topic || categoryInfo?.label || "Descubre"}</span><span className="image-open"><ExternalLink size={15}/></span></div><div className="card-meta"><span>{categoryInfo?.label||"Recurso"}</span><span className="dot">·</span><span>{item.type}</span></div><h3>{item.title}</h3><p>{item.description}</p>
