@@ -92,3 +92,60 @@ create policy "Users can read their own subscription"
   using (auth.uid() = user_id);
 -- No se crean políticas INSERT/UPDATE/DELETE para usuarios: solo el backend con service_role
 -- puede registrar cambios confirmados por el webhook firmado de Mercado Pago.
+
+
+-- Perfiles y control de acceso para el panel privado de administración.
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text,
+  role text not null default 'member' check (role in ('admin','editor','member','suspended')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+drop policy if exists "Users can read own profile" on public.profiles;
+create policy "Users can read own profile" on public.profiles
+  for select to authenticated using (auth.uid() = id);
+drop policy if exists "Admins can read all profiles" on public.profiles;
+create policy "Admins can read all profiles" on public.profiles
+  for select to authenticated using (
+    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin')
+  );
+
+create or replace function public.handle_new_user_profile()
+returns trigger language plpgsql security definer set search_path = public
+as $$ begin
+  insert into public.profiles (id, email) values (new.id, new.email)
+  on conflict (id) do update set email = excluded.email;
+  return new;
+end; $$;
+drop trigger if exists on_auth_user_created_profile on auth.users;
+create trigger on_auth_user_created_profile after insert on auth.users
+  for each row execute procedure public.handle_new_user_profile();
+
+create or replace function public.admin_set_user_role(target_user_id uuid, new_role text)
+returns void language plpgsql security definer set search_path = public
+as $$ begin
+  if not exists (select 1 from public.profiles where id = auth.uid() and role = 'admin') then
+    raise exception 'No autorizado';
+  end if;
+  if new_role not in ('admin','editor','member','suspended') then
+    raise exception 'Rol no válido';
+  end if;
+  if target_user_id = auth.uid() and new_role <> 'admin' then
+    raise exception 'No puedes quitarte tu propio rol de administrador';
+  end if;
+  update public.profiles set role = new_role, updated_at = now() where id = target_user_id;
+  if not found then raise exception 'Usuario no encontrado'; end if;
+end; $$;
+grant execute on function public.admin_set_user_role(uuid,text) to authenticated;
+
+-- Crear perfiles para cuentas que ya existían antes de instalar este módulo.
+insert into public.profiles (id, email)
+select id, email from auth.users
+on conflict (id) do update set email = excluded.email;
+
+-- IMPORTANTE: después de ejecutar este script, asigna manualmente el rol admin
+-- al correo propietario desde SQL Editor, sustituyendo el correo:
+-- update public.profiles set role = 'admin' where email = 'TU_CORREO@DOMINIO.COM';
