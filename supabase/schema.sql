@@ -107,11 +107,12 @@ alter table public.profiles enable row level security;
 drop policy if exists "Users can read own profile" on public.profiles;
 create policy "Users can read own profile" on public.profiles
   for select to authenticated using (auth.uid() = id);
+create or replace function public.current_user_is_admin()
+returns boolean language sql stable security definer set search_path = public
+as $ select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin'); $;
 drop policy if exists "Admins can read all profiles" on public.profiles;
 create policy "Admins can read all profiles" on public.profiles
-  for select to authenticated using (
-    exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin')
-  );
+  for select to authenticated using (public.current_user_is_admin());
 
 create or replace function public.handle_new_user_profile()
 returns trigger language plpgsql security definer set search_path = public
