@@ -232,3 +232,29 @@ $$;
 drop trigger if exists audit_admin_resource_change on public.resources;
 create trigger audit_admin_resource_change after update or delete on public.resources
   for each row execute procedure public.log_admin_resource_change();
+
+
+-- Endurecer las restricciones para cuentas suspendidas.
+DROP POLICY IF EXISTS "Users add their own favorites" ON public.favorites;
+CREATE POLICY "Active users add their own favorites"
+ON public.favorites FOR INSERT TO authenticated
+WITH CHECK (
+  auth.uid() = user_id
+  AND NOT public.current_user_is_suspended()
+);
+
+DROP POLICY IF EXISTS "Users remove their own favorites" ON public.favorites;
+CREATE POLICY "Active users remove their own favorites"
+ON public.favorites FOR DELETE TO authenticated
+USING (
+  auth.uid() = user_id
+  AND NOT public.current_user_is_suspended()
+);
+
+DROP POLICY IF EXISTS "Authors can delete their resources" ON public.resources;
+CREATE POLICY "Active authors can delete their resources"
+ON public.resources FOR DELETE TO authenticated
+USING (
+  auth.uid() = created_by
+  AND NOT public.current_user_is_suspended()
+);
