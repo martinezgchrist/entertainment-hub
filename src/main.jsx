@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Search, Heart, ExternalLink, Plus, X, Gamepad2, Clapperboard, Music2, Laugh, BookOpen, Lightbulb, Compass, Sparkles, LogIn, LogOut, Mic, MicOff, Download, Crown, ShieldCheck, Lock, ArrowUpRight, Wrench } from "lucide-react";
-import { featuredContent } from "./data/featuredContent";
+import { featuredContent, topicFolders } from "./data/featuredContent";
 import { categoryVisuals, topicVisuals } from "./data/visuals";
 import { FeatureExperience, CategoryGallery } from "./VisualExperience";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
@@ -60,6 +60,7 @@ function App() {
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("all");
+  const [openTopicFolder, setOpenTopicFolder] = useState("");
   const [listening, setListening] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState("");
   const recognitionRef = React.useRef(null);
@@ -161,7 +162,8 @@ function App() {
   }), [items, category, topic, query, type, showFavorites, favorites]);
   const types = [...new Set(items.map((item) => item.type))];
   const selectedCategory = categories.find((entry) => entry.id === category);
-  const availableTopics = [...new Set(items.filter((item) => category === "all" || item.category === category).map((item) => item.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  const availableTopics = [...new Set(items.filter((item) => (category === "all" || item.category === category) && !item.parentTopic).map((item) => item.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
+  const currentSubtopics = topicFolders[openTopicFolder] || [];
   const startVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) { setVoiceMessage("La búsqueda por voz no está disponible en este navegador. Prueba Chrome o Edge."); return; }
@@ -225,8 +227,8 @@ function App() {
       <section className="intro-search"><div><span className="eyebrow muted">TU PUNTO DE ENCUENTRO DIGITAL</span><h2>¿Qué te gustaría descubrir?</h2></div><div className="search-wrap"><Search size={19}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Busca juegos, lore, tutoriales, arquitectura…" aria-label="Buscar recursos"/><kbd>⌘ K</kbd><button type="button" className={"voice-button " + (listening ? "recording" : "")} onClick={startVoiceSearch} title={listening ? "Detener búsqueda por voz" : "Buscar por voz"} aria-label="Buscar por voz">{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button></div>{voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}</section>
       <section className="discover">
         <div className="section-heading"><div><span className="eyebrow muted">EXPLORA A TU MANERA</span><h2>Descubre contenido</h2></div><span className="result-count">{visible.length} recursos</span></div>
-        <CategoryGallery categories={categories} activeCategory={category} onSelect={(id) => { setCategory(id); setTopic("all"); }} />
-        <div className="topic-area"><div className="topic-heading"><span className="topic-label">{category === "all" ? "EXPLORA POR SUBTEMAS" : `TEMAS DE ${selectedCategory?.label?.toUpperCase() || "LA CATEGORÍA"}`}</span>{category !== "all" && <button className="topic-back" onClick={() => { setCategory("all"); setTopic("all"); }}>Ver todas las categorías</button>}</div><p className="topic-description">{category === "all" ? "Ingresa a una categoría para desplegar sus temas y colecciones." : `Explora los temas disponibles en ${selectedCategory?.label} y selecciona uno para abrir su contenido.`}</p><div className="topic-select-wrap"><label htmlFor="topic-select">Selecciona un tema</label><select id="topic-select" className="topic-select" value={topic} onChange={(event) => setTopic(event.target.value)}><option value="all">Todos los temas de esta categoría ({availableTopics.length})</option>{availableTopics.map((name)=><option key={name} value={name}>{name}</option>)}</select><span className="topic-select-count">{availableTopics.length} temas disponibles</span></div></div>
+        <CategoryGallery categories={categories} activeCategory={category} onSelect={(id) => { setCategory(id); setTopic("all"); setOpenTopicFolder(""); }} />
+        <div className="topic-area"><div className="topic-heading"><span className="topic-label">{category === "all" ? "EXPLORA POR CARPETAS" : `TEMAS DE ${selectedCategory?.label?.toUpperCase() || "LA CATEGORÍA"}`}</span>{(category !== "all" || openTopicFolder) && <button className="topic-back" onClick={() => { if(openTopicFolder){setOpenTopicFolder("");setTopic("all");} else {setCategory("all");setTopic("all");} }}>← {openTopicFolder ? "Volver a temas" : "Ver todas las categorías"}</button>}</div><p className="topic-description">{openTopicFolder ? `Carpeta: ${openTopicFolder}. Ingresa a una subcarpeta para abrir sus recursos.` : category === "all" ? "Selecciona una carpeta temática para explorar sus subtemas." : `Selecciona una carpeta para explorar los temas de ${selectedCategory?.label}.`}</p>{openTopicFolder ? <div className="topic-folder-grid">{currentSubtopics.map((entry)=><button className="topic-folder-card" key={entry.name} onClick={()=>setTopic(entry.name)}><span className="folder-icon">📁</span><strong>{entry.name}</strong><small>{entry.description}</small><span className="folder-open">Abrir carpeta ↗</span></button>)}</div> : <div className="topic-folder-grid">{availableTopics.map((name)=><button className="topic-folder-card" key={name} onClick={()=>{setOpenTopicFolder(name);setTopic("all");}}><span className="folder-icon">📁</span><strong>{name}</strong><small>{topicFolders[name]?.length || 0} subcarpetas y colecciones</small><span className="folder-open">Abrir carpeta ↗</span></button>)}</div>}</div>
         <div className="filters"><span>Filtrar por tipo</span><select value={type} onChange={(e)=>setType(e.target.value)}><option value="all">Todos los tipos</option>{types.map((t)=><option key={t}>{t}</option>)}</select>{showFavorites&&<button className="clear-filter" onClick={()=>setShowFavorites(false)}>Quitar filtro de favoritos <X size={14}/></button>}</div>
         {visible.length ? <div className="resource-grid">{visible.map((item)=>{const categoryInfo=categories.find((entry)=>entry.id===item.category);const Icon=categoryInfo?.icon||Sparkles;return <article className="resource-card" key={item.id}>
           <div className="resource-image" style={{ backgroundImage: 'linear-gradient(0deg, rgba(9,12,18,.78), rgba(9,12,18,.02)), url("' + (item.image || topicVisuals[item.topic] || categoryVisuals[item.category]?.image || categoryVisuals.all.image) + '")' }}><span className="image-category">{item.topic || categoryInfo?.label || "Descubre"}</span><span className="image-open"><ExternalLink size={15}/></span></div><div className="card-meta"><span>{categoryInfo?.label||"Recurso"}</span><span className="dot">·</span><span>{item.type}</span></div><h3>{item.title}</h3><p>{item.description}</p>
