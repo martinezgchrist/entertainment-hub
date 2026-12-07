@@ -3,13 +3,8 @@ import { ArrowDown, ChevronLeft, ChevronRight, Compass, Gamepad2, Clapperboard, 
 import { categoryVisuals, heroSlides } from "./data/visuals";
 
 const categoryIcons = {
-  all: Compass,
-  gaming: Gamepad2,
-  movies: Clapperboard,
-  music: Music2,
-  humor: Laugh,
-  tutorials: BookOpen,
-  curiosities: Lightbulb,
+  all: Compass, gaming: Gamepad2, movies: Clapperboard, music: Music2,
+  humor: Laugh, tutorials: BookOpen, curiosities: Lightbulb,
 };
 
 export function FeatureExperience({ onExplore }) {
@@ -20,8 +15,13 @@ export function FeatureExperience({ onExplore }) {
     return () => window.clearInterval(timer);
   }, []);
   return <section className="hero-stage" aria-label="Contenido destacado">
-    <div className="hero-backdrop" key={slide.image} style={{ backgroundImage: 'linear-gradient(90deg, rgba(7,10,15,.96) 0%, rgba(7,10,15,.78) 43%, rgba(7,10,15,.2) 100%), linear-gradient(0deg, #0b0d12 0%, transparent 42%), url("' + slide.image + '")' }} />
-    <div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" />
+    <div className="hero-backdrop" />
+    <div className="ambient-glow ambient-glow-one" />
+    <div className="ambient-glow ambient-glow-two" />
+    <div className="ambient-grid" />
+    <div className="ambient-rings"><i /><i /><i /></div>
+    <div className="ambient-wave" aria-hidden="true">{Array.from({ length: 48 }, (_, index) => <i key={index} style={{ "--bar": 12 + ((index * 17) % 43) + "px", "--delay": (index % 12) * -0.13 + "s" }} />)}</div>
+    <div className="ambient-orb orb-a" /><div className="ambient-orb orb-b" /><div className="ambient-orb orb-c" />
     <div className="hero-content" key={active}>
       <div className="eyebrow"><span className="pulse"/> {slide.eyebrow}</div>
       <h1>{slide.title}</h1><p>{slide.subtitle}</p>
