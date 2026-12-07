@@ -72,7 +72,10 @@ function App() {
   const [authMessage, setAuthMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ title: "", url: "", category: "gaming", description: "" });
-  const [premiumOpen, setPremiumOpen] = useState(false);\n  const [premiumBusy, setPremiumBusy] = useState(false);\n  const [premiumMessage, setPremiumMessage] = useState("");\n  const [subscription, setSubscription] = useState(null);
+  const [premiumOpen, setPremiumOpen] = useState(false);
+  const [premiumBusy, setPremiumBusy] = useState(false);
+  const [premiumMessage, setPremiumMessage] = useState("");
+  const [subscription, setSubscription] = useState(null);
 
   const loadCloudData = async (sessionUser) => {
     if (!supabase || !sessionUser) return;
