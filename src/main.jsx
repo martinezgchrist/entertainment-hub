@@ -78,7 +78,12 @@ function App() {
   const [premiumOpen, setPremiumOpen] = useState(false);
   const [premiumBusy, setPremiumBusy] = useState(false);
   const [premiumMessage, setPremiumMessage] = useState("");
-  const [subscription, setSubscription] = useState(null);\n  const [profile, setProfile] = useState(null);\n  const [adminView, setAdminView] = useState(false);\n  const [adminUsers, setAdminUsers] = useState([]);\n  const [adminLoading, setAdminLoading] = useState(false);\n  const [adminMessage, setAdminMessage] = useState("");
+  const [subscription, setSubscription] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [adminView, setAdminView] = useState(false);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminMessage, setAdminMessage] = useState("");
 
   const loadCloudData = async (sessionUser) => {
     if (!supabase || !sessionUser) return;
@@ -101,13 +106,14 @@ function App() {
     supabase.auth.getSession().then(({ data }) => {
       const current = data.session?.user ?? null;
       setUser(current);
-      if (current) { loadCloudData(current); supabase.from("profiles").select("id,email,role,created_at").eq("id", current.id).maybeSingle().then(({data}) => setProfile(data || null)); }\n      else setProfile(null);
+      if (current) { loadCloudData(current); supabase.from("profiles").select("id,email,role,created_at").eq("id", current.id).maybeSingle().then(({data}) => setProfile(data || null)); }
+      else setProfile(null);
     });
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const current = session?.user ?? null;
       setUser(current);
-      if (current) loadCloudData(current);
-      else setFavorites(readStorage("eh-favorites", []));
+      if (current) { loadCloudData(current); supabase.from("profiles").select("id,email,role,created_at").eq("id", current.id).maybeSingle().then(({data}) => setProfile(data || null)); }
+      else { setProfile(null); setAdminView(false); setFavorites(readStorage("eh-favorites", [])); }
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -120,7 +126,23 @@ function App() {
       .then(({ data }) => { if (active) setSubscription(data || null); });
     return () => { active = false; };
   }, [user]);
-  const loadAdminUsers = async () => {\n    if (!supabase || profile?.role !== "admin") return;\n    setAdminLoading(true); setAdminMessage("");\n    const { data, error } = await supabase.from("profiles").select("id,email,role,created_at").order("created_at", { ascending: false });\n    if (error) setAdminMessage("No se pudo cargar la lista: " + error.message);\n    else setAdminUsers(data || []);\n    setAdminLoading(false);\n  };\n  const changeUserRole = async (userId, role) => {\n    if (!supabase || profile?.role !== "admin") return;\n    setAdminMessage("");\n    const { error } = await supabase.rpc("admin_set_user_role", { target_user_id: userId, new_role: role });\n    if (error) setAdminMessage("No se pudo actualizar el permiso: " + error.message);\n    else { setAdminUsers(current => current.map(item => item.id === userId ? {...item, role} : item)); setAdminMessage("Permisos actualizados."); }\n  };\n  useEffect(() => { if (adminView && profile?.role === "admin") loadAdminUsers(); }, [adminView, profile?.role]);\n  const startPremiumCheckout = async () => {
+  const loadAdminUsers = async () => {
+    if (!supabase || profile?.role !== "admin") return;
+    setAdminLoading(true); setAdminMessage("");
+    const { data, error } = await supabase.from("profiles").select("id,email,role,created_at").order("created_at", { ascending: false });
+    if (error) setAdminMessage("No se pudo cargar la lista: " + error.message);
+    else setAdminUsers(data || []);
+    setAdminLoading(false);
+  };
+  const changeUserRole = async (userId, role) => {
+    if (!supabase || profile?.role !== "admin") return;
+    setAdminMessage("");
+    const { error } = await supabase.rpc("admin_set_user_role", { target_user_id: userId, new_role: role });
+    if (error) setAdminMessage("No se pudo actualizar el permiso: " + error.message);
+    else { setAdminUsers(current => current.map(item => item.id === userId ? {...item, role} : item)); setAdminMessage("Permisos actualizados."); }
+  };
+  useEffect(() => { if (adminView && profile?.role === "admin") loadAdminUsers(); }, [adminView, profile?.role]);
+  const startPremiumCheckout = async () => {
     if (!user) { setPremiumMessage("Primero inicia sesión o crea tu cuenta en Entertainment Hub."); setPremiumOpen(false); setAuthOpen(true); return; }
     if (!supabase) { setPremiumMessage("La cuenta de usuarios todavía no está configurada."); return; }
     setPremiumBusy(true); setPremiumMessage("");
@@ -222,7 +244,8 @@ function App() {
       <nav className="main-nav" aria-label="Navegación principal"><a href="#aplicativos">Aplicativos</a><a href="#premium">Premium</a></nav>
       <div className="top-actions">
         <button className={`icon-button ${showFavorites ? "active" : ""}`} onClick={() => setShowFavorites(!showFavorites)} title="Ver favoritos"><Heart size={18}/><span>Favoritos</span></button>
-        {profile?.role === "admin" && <button className={"icon-button " + (adminView ? "active" : "")} onClick={() => setAdminView(!adminView)} title="Administración"><LayoutDashboard size={17}/><span>Panel admin</span></button>}\n        {user ? <button className="icon-button" onClick={() => { setAdminView(false); supabase.auth.signOut(); }} title={user.email}><LogOut size={17}/><span>Salir</span></button> : <button className="icon-button" onClick={() => setAuthOpen(true)}><LogIn size={17}/><span>Ingresar</span></button>}
+        {profile?.role === "admin" && <button className={"icon-button " + (adminView ? "active" : "")} onClick={() => setAdminView(!adminView)} title="Administración"><LayoutDashboard size={17}/><span>Panel admin</span></button>}
+        {user ? <button className="icon-button" onClick={() => { setAdminView(false); supabase.auth.signOut(); }} title={user.email}><LogOut size={17}/><span>Salir</span></button> : <button className="icon-button" onClick={() => setAuthOpen(true)}><LogIn size={17}/><span>Ingresar</span></button>}
         <button className="add-button" onClick={() => user ? setModal(true) : setAuthOpen(true)}><Plus size={17}/> Añadir recurso</button>
       </div>
     </header>
