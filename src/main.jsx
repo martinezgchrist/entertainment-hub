@@ -151,6 +151,7 @@ function App() {
   const [openTopicFolder, setOpenTopicFolder] = useState("");
   const [selectedLearningNode, setSelectedLearningNode] = useState(null);
   const [contentView, setContentView] = useState(false);
+  const [showResourceCards, setShowResourceCards] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState("");
   const recognitionRef = React.useRef(null);
@@ -327,7 +328,7 @@ function App() {
   };
 
   return <div className="app-shell">
-    <header className="topbar">
+    <header className={"topbar " + (contentView ? "topic-focus-topbar" : "")}>
       <a className="brand" href="#" aria-label="Entertainment Hub, inicio"><span className="brand-mark"><Sparkles size={19} /></span><span>entertainment<span className="brand-accent">hub</span></span></a>
       <nav className="main-nav" aria-label="Navegación principal"><a href="#aplicativos">Aplicativos</a><a href="#premium">Premium</a></nav>
       <div className="top-actions">
@@ -339,8 +340,8 @@ function App() {
     </header>
     <main>
       {adminView ? <AdminDashboard /> : <>
-      <FeatureExperience onExplore={(name) => { setCategory("all"); setTopic(name); document.querySelector(".discover")?.scrollIntoView({ behavior: "smooth" }); }} />
-      <section className="intro-search"><div><span className="eyebrow muted">TU PUNTO DE ENCUENTRO DIGITAL</span><h2>¿Qué te gustaría descubrir?</h2></div><div className="search-wrap"><Search size={19}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Busca juegos, lore, tutoriales, arquitectura…" aria-label="Buscar recursos"/><kbd>⌘ K</kbd><button type="button" className={"voice-button " + (listening ? "recording" : "")} onClick={startVoiceSearch} title={listening ? "Detener búsqueda por voz" : "Buscar por voz"} aria-label="Buscar por voz">{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button></div>{voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}</section>
+      {!contentView && <FeatureExperience onExplore={(name) => { setCategory("all"); setTopic(name); document.querySelector(".discover")?.scrollIntoView({ behavior: "smooth" }); }} />
+      <section className="intro-search"><div><span className="eyebrow muted">TU PUNTO DE ENCUENTRO DIGITAL</span><h2>¿Qué te gustaría descubrir?</h2></div><div className="search-wrap"><Search size={19}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Busca juegos, lore, tutoriales, arquitectura…" aria-label="Buscar recursos"/><kbd>⌘ K</kbd><button type="button" className={"voice-button " + (listening ? "recording" : "")} onClick={startVoiceSearch} title={listening ? "Detener búsqueda por voz" : "Buscar por voz"} aria-label="Buscar por voz">{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button></div>{voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}</section>}
       <section className={"discover " + (contentView ? "content-open" : "")}>
         <div className="section-heading"><div><span className="eyebrow muted">EXPLORA A TU MANERA</span><h2>Descubre contenido</h2></div><span className="result-count">{visible.length} recursos</span></div>
         {!contentView && <div className="discovery-layout">
