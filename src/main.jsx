@@ -62,6 +62,7 @@ function App() {
   const [topic, setTopic] = useState("all");
   const [openTopicFolder, setOpenTopicFolder] = useState("");
   const [selectedLearningNode, setSelectedLearningNode] = useState(null);
+  const [contentView, setContentView] = useState(false);
   const [listening, setListening] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState("");
   const recognitionRef = React.useRef(null);
@@ -228,18 +229,18 @@ function App() {
     <main>
       <FeatureExperience onExplore={(name) => { setCategory("all"); setTopic(name); document.querySelector(".discover")?.scrollIntoView({ behavior: "smooth" }); }} />
       <section className="intro-search"><div><span className="eyebrow muted">TU PUNTO DE ENCUENTRO DIGITAL</span><h2>¿Qué te gustaría descubrir?</h2></div><div className="search-wrap"><Search size={19}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Busca juegos, lore, tutoriales, arquitectura…" aria-label="Buscar recursos"/><kbd>⌘ K</kbd><button type="button" className={"voice-button " + (listening ? "recording" : "")} onClick={startVoiceSearch} title={listening ? "Detener búsqueda por voz" : "Buscar por voz"} aria-label="Buscar por voz">{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button></div>{voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}</section>
-      <section className="discover">
+      <section className={"discover " + (contentView ? "content-open" : "")}>
         <div className="section-heading"><div><span className="eyebrow muted">EXPLORA A TU MANERA</span><h2>Descubre contenido</h2></div><span className="result-count">{visible.length} recursos</span></div>
-        <div className="discovery-layout">
+        {!contentView && <div className="discovery-layout">
           <aside className="discovery-sidebar" aria-label="Explorar categorías y temas">
             <div className="sidebar-heading"><span className="eyebrow muted">BIBLIOTECA</span><strong>Explorar temas</strong><small>Navega por categoría y profundiza por niveles.</small></div>
-            <button className={`tree-all ${category==="all"?"active":""}`} onClick={()=>{setCategory("all");setTopic("all");setOpenTopicFolder("");}}>Todo el contenido <span>{items.length}</span></button>
+            <button className={`tree-all ${category==="all"?"active":""}`} onClick={()=>{setCategory("all");setTopic("all");setOpenTopicFolder("");setContentView(false);}}>Todo el contenido <span>{items.length}</span></button>
             <nav className="category-tree">
               {categories.filter(entry=>entry.id!=="all").map(entry=>{
                 const Icon=entry.icon;
                 const categoryTopics=[...new Set(items.filter(item=>item.category===entry.id && !item.parentTopic).map(item=>item.topic).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"));
                 return <div className={`tree-category ${category===entry.id?"selected":""}`} key={entry.id}>
-                  <button className="tree-category-trigger" onClick={()=>{setCategory(entry.id);setTopic("all");setOpenTopicFolder("");setType("all");}}>
+                  <button className="tree-category-trigger" onClick={()=>{setCategory(entry.id);setTopic("all");setOpenTopicFolder("");setType("all");setContentView(false);}}>
                     <Icon size={16}/><span>{entry.label}</span><small>{categoryTopics.length}</small><span className="tree-chevron">{category===entry.id?"−":"+"}</span>
                   </button>
                   {category===entry.id && <div className="tree-topics">
@@ -248,8 +249,8 @@ function App() {
                         <span className="tree-branch">{openTopicFolder===name?"▾":"›"}</span><span>{name}</span>{topicFolders[name]?.length>0&&<small>{topicFolders[name].length}</small>}
                       </button>
                       {openTopicFolder===name&&topicFolders[name]?.length>0&&<div className="tree-subtopics">
-                        <button className={`tree-subtopic ${topic===name?"current":""}`} onClick={()=>{setTopic(name);setSelectedLearningNode(null);}}>Ver todo: {name}</button>
-                        {topicFolders[name].map(child=><button key={child.name} className={`tree-subtopic ${topic===child.name?"current":""}`} onClick={()=>{setTopic(child.name);setSelectedLearningNode(null);}}><span>—</span>{child.name}</button>)}
+                        <button className={`tree-subtopic ${topic===name?"current":""}`} onClick={()=>{setTopic(name);setSelectedLearningNode(null);setContentView(true);}}>Ver todo: {name}</button>
+                        {topicFolders[name].map(child=><button key={child.name} className={`tree-subtopic ${topic===child.name?"current":""}`} onClick={()=>{setTopic(child.name);setSelectedLearningNode(null);setContentView(true);}}><span>—</span>{child.name}</button>)}
                       </div>}
                     </div>)}
                   </div>}
@@ -263,7 +264,7 @@ function App() {
             <section className="right-topic-browser" aria-label="Temas y subtemas de la categoría">
               <div className="right-topic-heading"><div><span className="eyebrow muted">{openTopicFolder?"SUBTEMAS":"TEMAS DISPONIBLES"}</span><h4>{openTopicFolder || selectedCategory?.label || "Explora por categoría"}</h4><p>{openTopicFolder?"Selecciona un subtema para ver sus recursos.":"También puedes elegir los temas desde este panel."}</p></div>{openTopicFolder&&<button className="right-topic-reset" onClick={()=>{setOpenTopicFolder("");setTopic("all");}}>Ver todos los temas</button>}</div>
               <div className="right-topic-list">
-                {(openTopicFolder ? (topicFolders[openTopicFolder] || []).map(child=>({name:child.name,description:child.description,folder:false})) : [...new Set(items.filter(item=>(category==="all"||item.category===category)&&!item.parentTopic).map(item=>item.topic).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(name=>({name,description:topicFolders[name]?.length?`${topicFolders[name].length} grupos de subtemas`:"Ver recursos de este tema",folder:!!topicFolders[name]?.length}))).map(entry=><button key={entry.name} className={`right-topic-item ${topic===entry.name?"selected":""}`} onClick={()=>{setTopic(entry.name);setSelectedLearningNode(null);if(entry.folder)setOpenTopicFolder(entry.name);else if(openTopicFolder)setOpenTopicFolder(openTopicFolder);}}><span className="right-topic-item-copy"><strong>{entry.name}</strong><small>{entry.description}</small></span><span className="right-topic-item-action">{entry.folder?"Explorar →": "Ver contenido →"}</span></button>)}
+                {(openTopicFolder ? (topicFolders[openTopicFolder] || []).map(child=>({name:child.name,description:child.description,folder:false})) : [...new Set(items.filter(item=>(category==="all"||item.category===category)&&!item.parentTopic).map(item=>item.topic).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(name=>({name,description:topicFolders[name]?.length?`${topicFolders[name].length} grupos de subtemas`:"Ver recursos de este tema",folder:!!topicFolders[name]?.length}))).map(entry=><button key={entry.name} className={`right-topic-item ${topic===entry.name?"selected":""}`} onClick={()=>{setTopic(entry.name);setSelectedLearningNode(null);if(entry.folder){setOpenTopicFolder(entry.name);setContentView(false);}else{setContentView(true);}}}><span className="right-topic-item-copy"><strong>{entry.name}</strong><small>{entry.description}</small></span><span className="right-topic-item-action">{entry.folder?"Explorar →": "Ver contenido →"}</span></button>)}
                 {!openTopicFolder&&category==="all"&&<span className="right-topic-hint">Selecciona una categoría en el panel izquierdo para ver su organización completa.</span>}
               </div>
               {topic!=="all" && (()=>{const links=topicResources[(openTopicFolder ? openTopicFolder + " / " : "") + topic] || topicResources[topic] || [];return <div className="learning-resources"><div className="learning-resources-heading"><div><span className="eyebrow muted">RECURSOS PARA APRENDER</span><h4>Explora este subtema</h4><p>Fuentes, documentación y material audiovisual seleccionado.</p></div><span className="resource-link-count">{links.length} recursos</span></div>{links.length ? <div className="learning-resource-grid">{links.map((resource,index)=><a className="learning-resource" href={resource[2]} key={resource[0]+"-"+index} target="_blank" rel="noreferrer"><span className="learning-resource-type">{resource[3]}</span><strong>{resource[0]}</strong><small>{resource[1]}</small><span className="learning-resource-open">Abrir recurso ↗</span></a>)}</div> : <p className="learning-empty">Estamos preparando fuentes específicas para este tema.</p>}</div>;})()}
@@ -282,12 +283,14 @@ function App() {
               </section>}
             </section>
           </div>
-        </div>
-        <div className="filters"><span>Filtrar por tipo</span><select value={type} onChange={(e)=>setType(e.target.value)}><option value="all">Todos los tipos</option>{types.map((t)=><option key={t}>{t}</option>)}</select>{showFavorites&&<button className="clear-filter" onClick={()=>setShowFavorites(false)}>Quitar filtro de favoritos <X size={14}/></button>}</div>
+        </div>}
+        {contentView && <section className="topic-detail-view"><button className="topic-back-button" onClick={()=>{setContentView(false);setSelectedLearningNode(null);}}>← Regresar al listado</button><div className="topic-detail-header"><span className="eyebrow muted">BIBLIOTECA / {openTopicFolder || selectedCategory?.label || "TODO"} / {topic}</span><h3>{topic}</h3><p>{activeLearningPath?.intro || "Contenido organizado para profundizar en este tema."}</p></div>{activeLearningPath ? <div className="topic-detail-content"><aside className="topic-detail-index"><strong>ÍNDICE DEL CONTENIDO</strong>{activeLearningPath.modules.map((module,index)=><div className="topic-detail-module" key={module.title}><strong>{index+1}. {module.title}</strong><p>{module.summary}</p>{module.topics.map((node,nodeIndex)=><button key={node[0]} className={"topic-detail-link " + (selectedLearningNode===node[0]?"active":"")} onClick={()=>setSelectedLearningNode(node[0])}>{nodeIndex+1}. {node[0]} →</button>)}</div>)}</aside><article className="topic-detail-article">{activeLearningNode ? <><span className="eyebrow muted">CONTENIDO</span><h4>{activeLearningNode[0]}</h4><p>{activeLearningNode[1]}</p><button className="topic-back-button" onClick={()=>setSelectedLearningNode(null)}>← Volver a la introducción</button></> : <><span className="eyebrow muted">INTRODUCCIÓN</span><h4>Acerca de {topic}</h4><p>{activeLearningPath.intro}</p><h5>Objetivos de aprendizaje</h5><ul>{activeLearningPath.goals.map(goal=><li key={goal}>{goal}</li>)}</ul><p>Selecciona un apartado del índice para abrir su contenido.</p></>}</article></div> : <div className="topic-detail-empty"><h4>Contenido en preparación</h4><p>Estamos organizando la información de este subtema.</p></div>}</section>}
+        {!contentView && <><div className="filters"><span>Filtrar por tipo</span><select value={type} onChange={(e)=>setType(e.target.value)}><option value="all">Todos los tipos</option>{types.map((t)=><option key={t}>{t}</option>)}</select>{showFavorites&&<button className="clear-filter" onClick={()=>setShowFavorites(false)}>Quitar filtro de favoritos <X size={14}/></button>}</div>
         {visible.length ? <div className="resource-grid">{visible.map((item)=>{const categoryInfo=categories.find((entry)=>entry.id===item.category);const Icon=categoryInfo?.icon||Sparkles;return <article className="resource-card" key={item.id}>
           <div className="resource-image" style={{ backgroundImage: 'linear-gradient(0deg, rgba(9,12,18,.78), rgba(9,12,18,.02)), url("' + (item.image || topicVisuals[item.topic] || categoryVisuals[item.category]?.image || categoryVisuals.all.image) + '")' }}><span className="image-category">{item.topic || categoryInfo?.label || "Descubre"}</span><span className="image-open"><ExternalLink size={15}/></span></div><div className="card-meta"><span>{categoryInfo?.label||"Recurso"}</span><span className="dot">·</span><span>{item.type}</span></div><h3>{item.title}</h3><p>{item.description}</p>
           <div className="card-footer"><span className="tag">{item.tag||"Comunidad"}</span><div className="card-actions"><button className={`favorite ${favorites.includes(item.id)?"favorited":""}`} onClick={()=>toggleFavorite(item.id)} aria-label="Favorito"><Heart size={17} fill={favorites.includes(item.id)?"currentColor":"none"}/></button><a className="visit" href={item.url} target="_blank" rel="noreferrer">{item.format === "video" ? "Ver videos" : "Visitar"} <ExternalLink size={14}/></a>{user&&item.created_by===user.id&&<button className="delete" onClick={()=>removeItem(item)} aria-label="Eliminar recurso"><X size={15}/></button>}</div></div>
         </article>;})}</div> : <div className="empty"><Search size={26}/><h3>No encontramos resultados</h3><p>Prueba con otra búsqueda o cambia los filtros.</p><button onClick={()=>{setQuery("");setCategory("all");setTopic("all");setType("all");setShowFavorites(false);}}>Limpiar filtros</button></div>}
+        </>}
       </section>
     
       <section className="app-library" id="aplicativos">
