@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Search, Heart, ExternalLink, Plus, X, Gamepad2, Clapperboard, Music2, Laugh, BookOpen, Lightbulb, Compass, Sparkles, LogIn, LogOut, Mic, MicOff } from "lucide-react";
 import { featuredContent, topicNames } from "./data/featuredContent";
+import { topicVisuals } from "./data/visuals";
+import { FeatureExperience, CategoryGallery } from "./VisualExperience";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import "./styles.css";
 
@@ -163,19 +165,15 @@ function App() {
       </div>
     </header>
     <main>
-      <section className="hero">
-        <div className="eyebrow"><span className="pulse"/> TU PUNTO DE ENCUENTRO DIGITAL</div>
-        <h1>Todo el entretenimiento.<br/><span>En un solo lugar.</span></h1>
-        <p>Descubre nuevos mundos, sonidos, historias e ideas. Explora lo que te gusta y encuentra algo nuevo.</p>
-        <div className="search-wrap"><Search size={19}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Busca juegos, lore, tutoriales, arquitectura…" aria-label="Buscar recursos"/><kbd>⌘ K</kbd><button type="button" className={`voice-button ${listening ? "recording" : ""}`} onClick={startVoiceSearch} title={listening ? "Detener búsqueda por voz" : "Buscar por voz"} aria-label="Buscar por voz">{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button></div>{voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}
-      </section>
+      <FeatureExperience onExplore={(name) => { setCategory("all"); setTopic(name); document.querySelector(".discover")?.scrollIntoView({ behavior: "smooth" }); }} />
+      <section className="intro-search"><div><span className="eyebrow muted">TU PUNTO DE ENCUENTRO DIGITAL</span><h2>¿Qué te gustaría descubrir?</h2></div><div className="search-wrap"><Search size={19}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Busca juegos, lore, tutoriales, arquitectura…" aria-label="Buscar recursos"/><kbd>⌘ K</kbd><button type="button" className={"voice-button " + (listening ? "recording" : "")} onClick={startVoiceSearch} title={listening ? "Detener búsqueda por voz" : "Buscar por voz"} aria-label="Buscar por voz">{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button></div>{voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}</section>
       <section className="discover">
         <div className="section-heading"><div><span className="eyebrow muted">EXPLORA A TU MANERA</span><h2>Descubre contenido</h2></div><span className="result-count">{visible.length} recursos</span></div>
-        <nav className="category-nav" aria-label="Categorías">{categories.map((entry) => { const Icon=entry.icon; return <button key={entry.id} className={`category-chip ${category===entry.id?"selected":""}`} onClick={()=>{setCategory(entry.id);setTopic("all");}}><Icon size={16}/>{entry.label}</button>; })}</nav>
+        <CategoryGallery categories={categories} activeCategory={category} onSelect={(id) => { setCategory(id); setTopic("all"); }} />
         <div className="topic-area"><span className="topic-label">TEMAS DESTACADOS</span><div className="topic-nav"><button className={`topic-chip ${topic==="all"?"selected":""}`} onClick={()=>setTopic("all")}>Todos los temas</button>{topicNames.map((name)=><button key={name} className={`topic-chip ${topic===name?"selected":""}`} onClick={()=>setTopic(topic===name?"all":name)}>{name}</button>)}</div></div>
         <div className="filters"><span>Filtrar por tipo</span><select value={type} onChange={(e)=>setType(e.target.value)}><option value="all">Todos los tipos</option>{types.map((t)=><option key={t}>{t}</option>)}</select>{showFavorites&&<button className="clear-filter" onClick={()=>setShowFavorites(false)}>Quitar filtro de favoritos <X size={14}/></button>}</div>
         {visible.length ? <div className="resource-grid">{visible.map((item)=>{const categoryInfo=categories.find((entry)=>entry.id===item.category);const Icon=categoryInfo?.icon||Sparkles;return <article className="resource-card" key={item.id}>
-          <div className={`card-icon ${item.category}`}><Icon size={21}/></div><div className="card-meta"><span>{categoryInfo?.label||"Recurso"}</span><span className="dot">·</span><span>{item.type}</span></div><h3>{item.title}</h3><p>{item.description}</p>
+          <div className="resource-image" style={{ backgroundImage: 'linear-gradient(0deg, rgba(9,12,18,.78), rgba(9,12,18,.02)), url("' + (topicVisuals[item.topic] || "https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=1000&q=85") + '")' }}><span className="image-category">{item.topic || categoryInfo?.label || "Descubre"}</span><span className="image-open"><ExternalLink size={15}/></span></div><div className="card-meta"><span>{categoryInfo?.label||"Recurso"}</span><span className="dot">·</span><span>{item.type}</span></div><h3>{item.title}</h3><p>{item.description}</p>
           <div className="card-footer"><span className="tag">{item.tag||"Comunidad"}</span><div className="card-actions"><button className={`favorite ${favorites.includes(item.id)?"favorited":""}`} onClick={()=>toggleFavorite(item.id)} aria-label="Favorito"><Heart size={17} fill={favorites.includes(item.id)?"currentColor":"none"}/></button><a className="visit" href={item.url} target="_blank" rel="noreferrer">{item.format === "video" ? "Ver videos" : "Visitar"} <ExternalLink size={14}/></a>{user&&item.created_by===user.id&&<button className="delete" onClick={()=>removeItem(item)} aria-label="Eliminar recurso"><X size={15}/></button>}</div></div>
         </article>;})}</div> : <div className="empty"><Search size={26}/><h3>No encontramos resultados</h3><p>Prueba con otra búsqueda o cambia los filtros.</p><button onClick={()=>{setQuery("");setCategory("all");setTopic("all");setType("all");setShowFavorites(false);}}>Limpiar filtros</button></div>}
       </section>
