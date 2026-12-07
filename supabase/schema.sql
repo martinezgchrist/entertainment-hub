@@ -353,3 +353,52 @@ CREATE POLICY "Admins manage project tasks"
 ON public.admin_tasks FOR ALL TO authenticated
 USING (public.current_user_is_admin())
 WITH CHECK (public.current_user_is_admin());
+
+
+-- Auditoría de operaciones del módulo de seguimiento administrativo.
+CREATE OR REPLACE FUNCTION public.log_admin_task_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  actor_email_value text;
+  task_id_value uuid;
+  task_title_value text;
+  action_value text;
+BEGIN
+  SELECT email INTO actor_email_value
+  FROM auth.users
+  WHERE id = auth.uid();
+
+  IF TG_OP = 'DELETE' THEN
+    task_id_value := OLD.id;
+    task_title_value := OLD.title;
+    action_value := 'Tarea eliminada';
+  ELSIF TG_OP = 'INSERT' THEN
+    task_id_value := NEW.id;
+    task_title_value := NEW.title;
+    action_value := 'Tarea creada';
+  ELSE
+    task_id_value := NEW.id;
+    task_title_value := NEW.title;
+    action_value := 'Tarea actualizada';
+  END IF;
+
+  INSERT INTO public.admin_activity
+    (actor_id, actor_email, action, target_id, details)
+  VALUES
+    (auth.uid(), actor_email_value, action_value, task_id_value, task_title_value);
+
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS audit_admin_task_change ON public.admin_tasks;
+CREATE TRIGGER audit_admin_task_change
+AFTER INSERT OR UPDATE OR DELETE ON public.admin_tasks
+FOR EACH ROW EXECUTE PROCEDURE public.log_admin_task_change();
