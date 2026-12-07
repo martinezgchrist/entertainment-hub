@@ -155,7 +155,7 @@ function App() {
     }
   };
   const visible = useMemo(() => items.filter((item) => {
-    const matchesCategory = category === "all" || item.category === category;
+    const matchesCategory = category === "all" || item.category === category || (topic !== "all" && (item.topic === topic || item.parentTopic === topic || item.parentTopic === openTopicFolder));
     const matchesQuery = `${item.title} ${item.description} ${item.tag || ""} ${item.topic || ""} ${item.type || ""}`.toLowerCase().includes(query.toLowerCase());
     const matchesTopic = topic === "all" || item.topic === topic;
     return matchesCategory && matchesTopic && matchesQuery && (type === "all" || item.type === type) && (!showFavorites || favorites.includes(item.id));
