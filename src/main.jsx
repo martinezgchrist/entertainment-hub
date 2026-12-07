@@ -342,7 +342,6 @@ function App() {
       {adminView ? <AdminDashboard /> : <>
       {!contentView && <><FeatureExperience onExplore={(name) => { setCategory("all"); setTopic(name); document.querySelector(".discover")?.scrollIntoView({ behavior: "smooth" }); }} />
       <section className="intro-search"><div><span className="eyebrow muted">TU PUNTO DE ENCUENTRO DIGITAL</span><h2>¿Qué te gustaría descubrir?</h2></div><div className="search-wrap"><Search size={19}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Busca juegos, lore, tutoriales, arquitectura…" aria-label="Buscar recursos"/><kbd>⌘ K</kbd><button type="button" className={"voice-button " + (listening ? "recording" : "")} onClick={startVoiceSearch} title={listening ? "Detener búsqueda por voz" : "Buscar por voz"} aria-label="Buscar por voz">{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button></div>{voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}</section></>}
-}
       <section className={"discover " + (contentView ? "content-open" : "")}>
         {!contentView && <div className="section-heading"><div><span className="eyebrow muted">EXPLORA A TU MANERA</span><h2>Descubre contenido</h2></div><span className="result-count">{visible.length} recursos</span></div> }
         {!contentView && <div className="discovery-layout">
