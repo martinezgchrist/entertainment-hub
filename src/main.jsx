@@ -32,7 +32,7 @@ const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a
 const readStorage = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 
 function App() {
-  const [items, setItems] = useState(() => readStorage("eh-items", baseItems));
+  const [items, setItems] = useState(() => { const stored = readStorage("eh-items", []); const urls = new Set(stored.map((item) => item.url)); return [...stored, ...baseItems.filter((item) => !urls.has(item.url))]; });
   const [favorites, setFavorites] = useState(() => readStorage("eh-favorites", []));
   const [user, setUser] = useState(null);
   const [category, setCategory] = useState("all");
