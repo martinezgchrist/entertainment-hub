@@ -179,6 +179,7 @@ function App() {
   return <div className="app-shell">
     <header className="topbar">
       <a className="brand" href="#" aria-label="Entertainment Hub, inicio"><span className="brand-mark"><Sparkles size={19} /></span><span>entertainment<span className="brand-accent">hub</span></span></a>
+      <nav className="main-nav" aria-label="Navegación principal"><a href="#aplicativos">Aplicativos</a><a href="#premium">Premium</a></nav>
       <div className="top-actions">
         <button className={`icon-button ${showFavorites ? "active" : ""}`} onClick={() => setShowFavorites(!showFavorites)} title="Ver favoritos"><Heart size={18}/><span>Favoritos</span></button>
         {user ? <button className="icon-button" onClick={() => supabase.auth.signOut()} title={user.email}><LogOut size={17}/><span>Salir</span></button> : <button className="icon-button" onClick={() => setAuthOpen(true)}><LogIn size={17}/><span>Ingresar</span></button>}
