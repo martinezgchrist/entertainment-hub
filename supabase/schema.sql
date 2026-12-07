@@ -150,3 +150,85 @@ on conflict (id) do update set email = excluded.email;
 -- IMPORTANTE: después de ejecutar este script, asigna manualmente el rol admin
 -- al correo propietario desde SQL Editor, sustituyendo el correo:
 -- update public.profiles set role = 'admin' where email = 'TU_CORREO@DOMINIO.COM';
+
+
+-- Operaciones adicionales del panel de administración.
+create table if not exists public.admin_activity (
+  id bigint generated always as identity primary key,
+  actor_id uuid references auth.users(id) on delete set null,
+  actor_email text,
+  action text not null,
+  target_id uuid,
+  target_email text,
+  details text,
+  created_at timestamptz not null default now()
+);
+alter table public.admin_activity enable row level security;
+drop policy if exists "Admins can read activity" on public.admin_activity;
+create policy "Admins can read activity" on public.admin_activity
+  for select to authenticated using (public.current_user_is_admin());
+
+create or replace function public.current_user_is_suspended()
+returns boolean language sql stable security definer set search_path = public
+as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'suspended');
+$$;
+
+drop policy if exists "Authenticated users can add resources" on public.resources;
+create policy "Active users can add resources"
+  on public.resources for insert to authenticated
+  with check (auth.uid() = created_by and not public.current_user_is_suspended());
+
+drop policy if exists "Admins can update any resource" on public.resources;
+create policy "Admins can update any resource"
+  on public.resources for update to authenticated
+  using (public.current_user_is_admin())
+  with check (public.current_user_is_admin());
+
+drop policy if exists "Admins can delete any resource" on public.resources;
+create policy "Admins can delete any resource"
+  on public.resources for delete to authenticated
+  using (public.current_user_is_admin());
+
+drop policy if exists "Admins can read all subscriptions" on public.subscriptions;
+create policy "Admins can read all subscriptions"
+  on public.subscriptions for select to authenticated
+  using (public.current_user_is_admin());
+
+create or replace function public.log_admin_role_change()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  if old.role is distinct from new.role then
+    insert into public.admin_activity(actor_id, actor_email, action, target_id, target_email, details)
+    values (auth.uid(), (select email from auth.users where id = auth.uid()),
+      'Cambio de rol', new.id, new.email, old.role || ' → ' || new.role);
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists audit_profile_role_change on public.profiles;
+create trigger audit_profile_role_change after update of role on public.profiles
+  for each row execute procedure public.log_admin_role_change();
+
+create or replace function public.log_admin_resource_change()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+declare actor_email_value text;
+begin
+  select email into actor_email_value from auth.users where id = auth.uid();
+  if tg_op = 'DELETE' then
+    insert into public.admin_activity(actor_id,actor_email,action,target_id,details)
+    values(auth.uid(),actor_email_value,'Recurso eliminado',old.id,old.title);
+    return old;
+  elsif tg_op = 'UPDATE' then
+    insert into public.admin_activity(actor_id,actor_email,action,target_id,details)
+    values(auth.uid(),actor_email_value,'Recurso editado',new.id,new.title);
+    return new;
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists audit_admin_resource_change on public.resources;
+create trigger audit_admin_resource_change after update or delete on public.resources
+  for each row execute procedure public.log_admin_resource_change();
