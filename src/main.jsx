@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Search, Heart, ExternalLink, Plus, X, Gamepad2, Clapperboard, Music2, Laugh, BookOpen, Lightbulb, Compass, Sparkles, LogIn, LogOut, Mic, MicOff, Download, Crown, ShieldCheck, Lock, ArrowUpRight, Wrench } from "lucide-react";
-import { featuredContent, topicFolders } from "./data/featuredContent";
+import { featuredContent, topicFolders, topicResources } from "./data/featuredContent";
 import { categoryVisuals, topicVisuals } from "./data/visuals";
 import { FeatureExperience, CategoryGallery } from "./VisualExperience";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
@@ -263,6 +263,7 @@ function App() {
                 {(openTopicFolder ? (topicFolders[openTopicFolder] || []).map(child=>({name:child.name,description:child.description,folder:false})) : [...new Set(items.filter(item=>(category==="all"||item.category===category)&&!item.parentTopic).map(item=>item.topic).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(name=>({name,description:topicFolders[name]?.length?`${topicFolders[name].length} grupos de subtemas`:"Ver recursos de este tema",folder:!!topicFolders[name]?.length}))).map(entry=><button key={entry.name} className={`right-topic-item ${topic===entry.name?"selected":""}`} onClick={()=>{setTopic(entry.name);if(entry.folder)setOpenTopicFolder(entry.name);else if(openTopicFolder)setOpenTopicFolder(openTopicFolder);}}><span className="right-topic-item-copy"><strong>{entry.name}</strong><small>{entry.description}</small></span><span className="right-topic-item-action">{entry.folder?"Explorar →": "Ver contenido →"}</span></button>)}
                 {!openTopicFolder&&category==="all"&&<span className="right-topic-hint">Selecciona una categoría en el panel izquierdo para ver su organización completa.</span>}
               </div>
+              {topic!=="all" && (()=>{const links=topicResources[(openTopicFolder ? openTopicFolder + " / " : "") + topic] || topicResources[topic] || [];return <div className="learning-resources"><div className="learning-resources-heading"><div><span className="eyebrow muted">RECURSOS PARA APRENDER</span><h4>Explora este subtema</h4><p>Fuentes, documentación y material audiovisual seleccionado.</p></div><span className="resource-link-count">{links.length} recursos</span></div>{links.length ? <div className="learning-resource-grid">{links.map((resource,index)=><a className="learning-resource" href={resource[2]} key={resource[0]+"-"+index} target="_blank" rel="noreferrer"><span className="learning-resource-type">{resource[3]}</span><strong>{resource[0]}</strong><small>{resource[1]}</small><span className="learning-resource-open">Abrir recurso ↗</span></a>)}</div> : <p className="learning-empty">Estamos preparando fuentes específicas para este tema.</p>}</div>;})()}
             </section>
           </div>
         </div>
