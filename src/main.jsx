@@ -72,7 +72,7 @@ function App() {
   const [authMessage, setAuthMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ title: "", url: "", category: "gaming", description: "" });
-  const [premiumOpen, setPremiumOpen] = useState(false);
+  const [premiumOpen, setPremiumOpen] = useState(false);\n  const [premiumBusy, setPremiumBusy] = useState(false);\n  const [premiumMessage, setPremiumMessage] = useState("");\n  const [subscription, setSubscription] = useState(null);
 
   const loadCloudData = async (sessionUser) => {
     if (!supabase || !sessionUser) return;
@@ -106,6 +106,35 @@ function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+
+  useEffect(() => {
+    if (!supabase || !user) { setSubscription(null); return; }
+    let active = true;
+    supabase.from("subscriptions").select("status,current_period_end").eq("user_id", user.id).maybeSingle()
+      .then(({ data }) => { if (active) setSubscription(data || null); });
+    return () => { active = false; };
+  }, [user]);
+  const startPremiumCheckout = async () => {
+    if (!user) { setPremiumMessage("Primero inicia sesión o crea tu cuenta en Entertainment Hub."); setPremiumOpen(false); setAuthOpen(true); return; }
+    if (!supabase) { setPremiumMessage("La cuenta de usuarios todavía no está configurada."); return; }
+    setPremiumBusy(true); setPremiumMessage("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("Tu sesión expiró. Vuelve a iniciar sesión.");
+      const response = await fetch("/api/mercadopago/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({})
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "No se pudo iniciar el pago.");
+      if (!payload.init_point) throw new Error("Mercado Pago no devolvió el enlace de pago.");
+      window.location.assign(payload.init_point);
+    } catch (error) {
+      setPremiumMessage(error.message || "No se pudo iniciar el pago.");
+      setPremiumBusy(false);
+    }
+  };
   const persistLocalItems = (next) => { setItems(next); localStorage.setItem("eh-items", JSON.stringify(next)); };
   const toggleFavorite = async (id) => {
     if (user && supabase && isUuid(id)) {
@@ -205,7 +234,7 @@ function App() {
         <div className="app-grid">{appLibrary.map((app) => <article className="app-card" key={app.name}><div className="app-card-top"><span className="app-kind"><Wrench size={14}/>{app.kind}</span><span className="official-mark"><ShieldCheck size={13}/>Sitio oficial</span></div><h3>{app.name}</h3><p>{app.description}</p><div className="app-card-bottom"><span>{app.platform}</span><a href={app.url} target="_blank" rel="noopener noreferrer">Descargar <Download size={14}/></a></div></article>)}</div>
       </section>
       <section className="premium-section" id="premium">
-        <div className="premium-intro"><span className="premium-kicker"><Crown size={15}/> ENTERTAINMENT HUB PLUS</span><h2>Descubrimientos que <span>valen la pena.</span></h2><p>Una selección pequeña de contenido editorial y colecciones especiales. El catálogo gratuito seguirá siendo amplio y abierto.</p><div className="premium-price"><strong>S/ 9.90</strong><span>/ mes · cancela cuando quieras</span></div><button className="premium-cta" onClick={() => setPremiumOpen(true)}>Conocer Premium <ArrowUpRight size={17}/></button><small>Precio propuesto. La suscripción y los cobros aún no están habilitados.</small></div>
+        <div className="premium-intro"><span className="premium-kicker"><Crown size={15}/> ENTERTAINMENT HUB PLUS</span><h2>Descubrimientos que <span>valen la pena.</span></h2><p>Una selección pequeña de contenido editorial y colecciones especiales. El catálogo gratuito seguirá siendo amplio y abierto.</p><div className="premium-price"><strong>S/ 9.90</strong><span>/ mes · cancela cuando quieras</span></div><button className="premium-cta" onClick={() => setPremiumOpen(true)}>{subscription?.status === "authorized" ? "Ya tienes Premium" : "Conocer Premium"} <ArrowUpRight size={17}/></button><small>Precio propuesto. La suscripción y los cobros aún no están habilitados.</small></div>
         <div className="premium-grid">{premiumPicks.map((pick) => <button className="premium-card" key={pick.title} onClick={() => setPremiumOpen(true)}><span className="premium-card-top"><span>{pick.category}</span><Lock size={15}/></span><h3>{pick.title}</h3><p>{pick.description}</p><span className="premium-locked">Contenido Premium <Crown size={13}/></span></button>)}</div>
       </section>
 </main>
