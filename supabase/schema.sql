@@ -328,3 +328,28 @@ WITH CHECK (EXISTS (SELECT 1 FROM public.profiles WHERE id=auth.uid() AND role I
 DROP POLICY IF EXISTS "Admins can delete learning paths" ON public.learning_paths;
 CREATE POLICY "Admins can delete learning paths" ON public.learning_paths
 FOR DELETE TO authenticated USING (public.current_user_is_admin());
+
+
+-- Seguimiento operativo del proyecto, administrado desde el panel privado.
+CREATE TABLE IF NOT EXISTS public.admin_tasks (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  title text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'todo'
+    CHECK (status IN ('todo','in_progress','blocked','done')),
+  priority text NOT NULL DEFAULT 'medium'
+    CHECK (priority IN ('low','medium','high')),
+  assigned_to uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  due_date date,
+  created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS admin_tasks_status_idx ON public.admin_tasks(status);
+CREATE INDEX IF NOT EXISTS admin_tasks_due_date_idx ON public.admin_tasks(due_date);
+ALTER TABLE public.admin_tasks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Admins manage project tasks" ON public.admin_tasks;
+CREATE POLICY "Admins manage project tasks"
+ON public.admin_tasks FOR ALL TO authenticated
+USING (public.current_user_is_admin())
+WITH CHECK (public.current_user_is_admin());
