@@ -53,3 +53,29 @@ export const featuredContent = [
 ];
 
 export const topicNames = ["Warhammer", "Sekiro", "Spider-Man", "GTA VI", "Fórmula 1", "Red Dead", "Otros juegos", "Arquitectura"];
+
+
+export const topicFolders = {
+  "Fórmula 1": [{"name":"Monoplazas y componentes","description":"Chasis, halo, alerones y suspensión"},{"name":"Aerodinámica","description":"Efecto suelo, difusores y DRS"},{"name":"Motores y energía","description":"Turbo, ERS y unidades híbridas"},{"name":"Neumáticos","description":"Compuestos, temperatura y degradación"},{"name":"Estrategia de carrera","description":"Undercut, overcut y safety car"},{"name":"Telemetría","description":"Frenada, velocidad y datos"},{"name":"Pilotos y equipos","description":"Trayectorias, escuderías y rivalidades"},{"name":"Circuitos","description":"Trazados, curvas y zonas DRS"},{"name":"Reglamento","description":"Normativa técnica y deportiva"},{"name":"Grandes premios","description":"Calendario, formatos y sedes"}],
+  "Warhammer": [{"name":"Universo y cronología","description":"Imperium, Caos y Xenos"},{"name":"Facciones","description":"Marines, Astra Militarum y Aeldari"},{"name":"Primarcas y personajes","description":"Biografías y trasfondo"},{"name":"Miniaturas y pintura","description":"Técnicas y modelismo"}],
+  "Sekiro": [{"name":"Combate","description":"Postura, parry y herramientas"},{"name":"Jefes","description":"Estrategias y patrones"},{"name":"Historia y lore","description":"Ashina, inmortalidad y finales"}],
+  "Spider-Man": [{"name":"Gameplay","description":"Combate y desplazamiento"},{"name":"Personajes","description":"Héroes y villanos"},{"name":"Diseño del juego","description":"Animación y mundo abierto"}],
+  "GTA VI": [{"name":"Tráilers y novedades","description":"Avances y anuncios"},{"name":"Mundo abierto","description":"Mapa, ciudades y exploración"},{"name":"Personajes e historia","description":"Protagonistas y narrativa"}],
+  "Red Dead": [{"name":"Historia","description":"Personajes y narrativa"},{"name":"Mundo abierto","description":"Fauna, secretos y exploración"},{"name":"Diseño y ambientación","description":"Paisajes y realismo"}],
+  "Otros juegos": [{"name":"Guías y builds","description":"Rutas, habilidades y equipo"},{"name":"Análisis","description":"Gameplay y diseño"},{"name":"Simulación","description":"Conducción y simuladores"}],
+  "Arquitectura": [{"name":"Historia y teoría","description":"Periodos y movimientos"},{"name":"Diseño arquitectónico","description":"Composición y análisis espacial"},{"name":"BIM y Revit","description":"Modelado y coordinación"},{"name":"Dynamo y paramétrico","description":"Automatización y geometría"},{"name":"Neuroarquitectura","description":"Percepción y bienestar"},{"name":"Sostenibilidad","description":"Diseño bioclimático"},{"name":"Visualización","description":"D5 Render y presentación"}]
+};
+
+const folderResources = Object.entries(topicFolders).flatMap(([parent, folders]) => folders.map((folder, index) => ({
+  id: "folder-" + parent.toLowerCase().replace(/[^a-z0-9]+/g,"-") + "-" + index,
+  title: folder.name + " · " + parent,
+  category: parent === "Arquitectura" ? "tutorials" : parent === "Fórmula 1" ? (index % 2 ? "tutorials" : "curiosities") : "gaming",
+  type: "Colección temática",
+  description: folder.description + ". Explora explicaciones, análisis y guías seleccionadas.",
+  url: yt(parent + " " + folder.name + " explicación análisis guía"),
+  tag: parent,
+  topic: folder.name,
+  parentTopic: parent,
+  format: "video"
+})));
+featuredContent.push(...folderResources);
