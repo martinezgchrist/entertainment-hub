@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Search, Heart, ExternalLink, Plus, X, Gamepad2, Clapperboard, Music2, Laugh, BookOpen, Lightbulb, Compass, Sparkles, LogIn, LogOut, Mic, MicOff, ExternalLink } from "lucide-react";
+import { Search, Heart, ExternalLink, Plus, X, Gamepad2, Clapperboard, Music2, Laugh, BookOpen, Lightbulb, Compass, Sparkles, LogIn, LogOut, Mic, MicOff } from "lucide-react";
 import { featuredContent, topicNames } from "./data/featuredContent";
 import { topicVisuals } from "./data/visuals";
 import { FeatureExperience, CategoryGallery } from "./VisualExperience";
