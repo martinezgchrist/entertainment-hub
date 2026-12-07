@@ -172,6 +172,8 @@ function App() {
   const [premiumMessage, setPremiumMessage] = useState("");
   const [subscription, setSubscription] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [publishedEditorial, setPublishedEditorial] = useState([]);
+  const [editorialLoading, setEditorialLoading] = useState(false);
   const [adminView, setAdminView] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
   const [adminLoading, setAdminLoading] = useState(false);
@@ -192,6 +194,20 @@ function App() {
       setFavorites([...localFavorites, ...favoriteData.map((row) => row.resource_id)]);
     }
   };
+
+  useEffect(() => {
+    if (!supabase) return;
+    let active = true;
+    setEditorialLoading(true);
+    supabase.from("editorial_content").select("id,parent_id,content_type,title,slug,summary,body,sort_order,metadata")
+      .eq("status", "published").order("sort_order", { ascending: true }).order("title", { ascending: true })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (!error) setPublishedEditorial(data || []);
+        setEditorialLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -290,6 +306,19 @@ function App() {
   const currentSubtopics = topicFolders[openTopicFolder] || [];
   const activeLearningPath = learningPaths[(openTopicFolder ? openTopicFolder + " / " : "") + topic] || learningPaths[topic] || null;
   const activeLearningNode = activeLearningPath?.modules.flatMap((module) => module.topics).find((node) => node[0] === selectedLearningNode) || null;
+  const editorialRoot = publishedEditorial.find(item => item.content_type === "topic" && item.title.trim().toLocaleLowerCase("es") === topic.trim().toLocaleLowerCase("es"));
+  const editorialDescendants = useMemo(() => {
+    if (!editorialRoot) return [];
+    const result = [];
+    const collect = parentId => {
+      publishedEditorial.filter(item => item.parent_id === parentId).forEach(item => {
+        result.push(item);
+        collect(item.id);
+      });
+    };
+    collect(editorialRoot.id);
+    return result;
+  }, [publishedEditorial, editorialRoot]);
   const startVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) { setVoiceMessage("La búsqueda por voz no está disponible en este navegador. Prueba Chrome o Edge."); return; }
@@ -409,7 +438,10 @@ function App() {
             </section>
           </div>
         </div>}
-        {contentView && <section className="topic-detail-view"><button className="topic-back-button" onClick={()=>{setContentView(false);setSelectedLearningNode(null);}}>← Regresar al listado</button><div className="topic-detail-header"><span className="eyebrow muted">BIBLIOTECA / {openTopicFolder || selectedCategory?.label || "TODO"} / {topic}</span><h3>{topic}</h3><p>{activeLearningPath?.intro || "Contenido organizado para profundizar en este tema."}</p></div>{activeLearningPath ? <div className="topic-detail-content"><aside className="topic-detail-index"><strong>ÍNDICE DEL CONTENIDO</strong>{activeLearningPath.modules.map((module,index)=><div className="topic-detail-module" key={module.title}><strong>{index+1}. {module.title}</strong><p>{module.summary}</p>{module.topics.map((node,nodeIndex)=><button key={node[0]} className={"topic-detail-link " + (selectedLearningNode===node[0]?"active":"")} onClick={()=>setSelectedLearningNode(node[0])}>{nodeIndex+1}. {node[0]} →</button>)}</div>)}</aside><article className="topic-detail-article">{activeLearningNode ? <><span className="eyebrow muted">CONTENIDO</span><h4>{activeLearningNode[0]}</h4><p>{activeLearningNode[1]}</p>{(activeLearningNode[2] || []).map((paragraph,index)=><p key={index}>{paragraph}</p>)}<button className="topic-back-button" onClick={()=>setSelectedLearningNode(null)}>← Volver a la introducción</button></> : <><span className="eyebrow muted">INTRODUCCIÓN</span><h4>Acerca de {topic}</h4><p>{activeLearningPath.intro}</p><h5>Objetivos de aprendizaje</h5><ul>{activeLearningPath.goals.map(goal=><li key={goal}>{goal}</li>)}</ul><p>Selecciona un apartado del índice para abrir su contenido.</p></>}</article></div> : <div className="topic-detail-empty"><h4>Contenido en preparación</h4><p>Estamos organizando la información de este subtema.</p></div>}
+        {contentView && <section className="topic-detail-view"><button className="topic-back-button" onClick={()=>{setContentView(false);setSelectedLearningNode(null);}}>← Regresar al listado</button><div className="topic-detail-header"><span className="eyebrow muted">BIBLIOTECA / {openTopicFolder || selectedCategory?.label || "TODO"} / {topic}</span><h3>{topic}</h3><p>{activeLearningPath?.intro || "Contenido organizado para profundizar en este tema."}</p></div>
+          {editorialRoot && <section className="published-editorial"><div className="learning-resources-heading"><div><span className="eyebrow muted">CONTENIDO EDITORIAL</span><h4>{editorialRoot.title}</h4><p>{editorialRoot.summary || "Material publicado por el equipo editorial."}</p></div><span className="resource-link-count">{editorialDescendants.length} apartados</span></div>{editorialRoot.body && <p className="published-editorial-intro">{editorialRoot.body}</p>}{editorialDescendants.length ? <div className="published-editorial-list">{editorialDescendants.map(item=><article className="published-editorial-item" key={item.id}><span className="learning-resource-type">{item.content_type === "concept" ? "Concepto" : item.content_type === "subtopic" ? "Subtema" : "Apartado"}</span><h5>{item.title}</h5>{item.summary && <p>{item.summary}</p>}{item.body && <div className="published-editorial-body">{item.body.split(/\\n{2,}/).map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div>}</article>)}</div> : <p className="learning-empty">El equipo editorial está completando los apartados de este tema.</p>}</section>}
+          {editorialLoading && <p className="learning-empty">Consultando contenido editorial…</p>}
+          {activeLearningPath ? <div className="topic-detail-content"><aside className="topic-detail-index"><strong>ÍNDICE DEL CONTENIDO</strong>{activeLearningPath.modules.map((module,index)=><div className="topic-detail-module" key={module.title}><strong>{index+1}. {module.title}</strong><p>{module.summary}</p>{module.topics.map((node,nodeIndex)=><button key={node[0]} className={"topic-detail-link " + (selectedLearningNode===node[0]?"active":"")} onClick={()=>setSelectedLearningNode(node[0])}>{nodeIndex+1}. {node[0]} →</button>)}</div>)}</aside><article className="topic-detail-article">{activeLearningNode ? <><span className="eyebrow muted">CONTENIDO</span><h4>{activeLearningNode[0]}</h4><p>{activeLearningNode[1]}</p>{(activeLearningNode[2] || []).map((paragraph,index)=><p key={index}>{paragraph}</p>)}<button className="topic-back-button" onClick={()=>setSelectedLearningNode(null)}>← Volver a la introducción</button></> : <><span className="eyebrow muted">INTRODUCCIÓN</span><h4>Acerca de {topic}</h4><p>{activeLearningPath.intro}</p><h5>Objetivos de aprendizaje</h5><ul>{activeLearningPath.goals.map(goal=><li key={goal}>{goal}</li>)}</ul><p>Selecciona un apartado del índice para abrir su contenido.</p></>}</article></div> : <div className="topic-detail-empty"><h4>Contenido en preparación</h4><p>Estamos organizando la información de este subtema.</p></div>}
           <div className="topic-detail-resources"><span className="eyebrow muted">FUENTES Y RECURSOS</span><h4>Material para continuar explorando</h4>{(topicResources[(openTopicFolder ? openTopicFolder + " / " : "") + topic] || topicResources[topic] || []).length ? <div className="learning-resource-grid">{(topicResources[(openTopicFolder ? openTopicFolder + " / " : "") + topic] || topicResources[topic] || []).map((resource,index)=><a className="learning-resource" href={resource[2]} key={resource[0]+"-"+index} target="_blank" rel="noreferrer"><span className="learning-resource-type">{resource[3]}</span><strong>{resource[0]}</strong><small>{resource[1]}</small><span className="learning-resource-open">Abrir recurso ↗</span></a>)}</div> : <p className="learning-empty">Las fuentes específicas para este subtema se incorporarán progresivamente.</p>}</div>
         </section>}
         {!contentView && <><div className="filters"><span>Filtrar por tipo</span><select value={type} onChange={(e)=>setType(e.target.value)} aria-label="Filtrar por tipo"><option value="">Tipo de recurso</option>{types.map((t)=><option key={t} value={t}>{t}</option>)}</select>{showFavorites&&<button className="clear-filter" onClick={()=>setShowFavorites(false)}>Quitar filtro de favoritos <X size={14}/></button>}</div>
