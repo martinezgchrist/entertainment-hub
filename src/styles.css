@@ -259,3 +259,17 @@ footer::before{content:"";position:absolute;top:-1px;left:0;right:0;height:1px;b
 .topic-detail-view{animation:topicFocusIn .24s ease both}
 @keyframes topicFocusIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:640px){.resource-visibility-toggle{width:100%;justify-content:center}.topic-focus-topbar .top-actions{gap:5px}}
+
+/* Structured editorial CMS */
+.admin-editor-form{margin:18px 0;padding:20px;border:1px solid var(--line,#2b3442);border-radius:16px;background:rgba(255,255,255,.025)}
+.admin-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.admin-form-grid label{display:flex;flex-direction:column;gap:7px;color:var(--muted,#a4adba);font-size:12px;font-weight:600}
+.admin-form-grid input,.admin-form-grid select,.admin-form-grid textarea{width:100%;min-width:0;border:1px solid var(--line,#303a49);border-radius:9px;background:#111923;color:var(--text,#edf1f7);padding:11px 12px;font:inherit;font-size:13px}
+.admin-form-grid textarea{resize:vertical;line-height:1.55}
+.admin-form-grid .wide{grid-column:1/-1}
+.admin-form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.admin-form-actions button,.admin-row-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.admin-form-actions button:disabled{opacity:.55;cursor:wait}
+.admin-icon-action{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line,#303a49);border-radius:9px;background:transparent;color:inherit}
+.admin-row-actions button svg{flex:none}
+@media(max-width:700px){.admin-form-grid{grid-template-columns:1fr}.admin-form-grid .wide{grid-column:auto}.admin-editor-form{padding:14px}}
