@@ -12,13 +12,13 @@ export const topicVisuals = {
   Sekiro: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1000&q=85",
   "Spider-Man": "https://images.unsplash.com/photo-1635863138275-d9b33299680b?auto=format&fit=crop&w=1000&q=85",
   "GTA VI": "https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1000&q=85",
-  "Fórmula 1": "https://images.unsplash.com/photo-150 racing?auto=format&fit=crop&w=1000&q=85",
+  "Fórmula 1": "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1000&q=85",
   "Red Dead": "https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1000&q=85",
   "Otros juegos": "https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?auto=format&fit=crop&w=1000&q=85",
   Arquitectura: "https://images.unsplash.com/photo-1487958449943-2429e8be8625?auto=format&fit=crop&w=1000&q=85",
 };
 export const heroSlides = [
   { eyebrow: "MUNDOS QUE TE ATRAPAN", title: "Explora nuevos universos.", subtitle: "Del grimdark de Warhammer a los desafíos de Sekiro. Encuentra historias, guías y contenido que vale la pena.", image: "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=2200&q=90", topic: "Warhammer", cta: "Explorar videojuegos" },
-  { eyebrow: "VELOCIDAD · INGENIERÍA · ADRENALINA", title: "La pasión va a toda velocidad.", subtitle: "Tecnología, aerodinámica, circuitos y análisis para quienes viven la Fórmula 1.", image: "https://images.unsplash.com/photo-150 racing?auto=format&fit=crop&w=2200&q=90", topic: "Fórmula 1", cta: "Explorar Fórmula 1" },
+  { eyebrow: "VELOCIDAD · INGENIERÍA · ADRENALINA", title: "La pasión va a toda velocidad.", subtitle: "Tecnología, aerodinámica, circuitos y análisis para quienes viven la Fórmula 1.", image: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=2200&q=90", topic: "Fórmula 1", cta: "Explorar Fórmula 1" },
   { eyebrow: "DISEÑO · ESPACIO · CREATIVIDAD", title: "La arquitectura también se descubre.", subtitle: "Ideas, proyectos, BIM, visualización y conocimiento para mirar el espacio de otra manera.", image: "https://images.unsplash.com/photo-1487958449943-2429e8be8625?auto=format&fit=crop&w=2200&q=90", topic: "Arquitectura", cta: "Explorar arquitectura" },
 ];
