@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Search, Heart, ExternalLink, Plus, X, Gamepad2, Clapperboard, Music2, Laugh, BookOpen, Lightbulb, Compass, Sparkles, LogIn, LogOut, Mic, MicOff } from "lucide-react";
+import { Search, Heart, ExternalLink, Plus, X, Gamepad2, Clapperboard, Music2, Laugh, BookOpen, Lightbulb, Compass, Sparkles, LogIn, LogOut, Mic, MicOff, Download, Crown, ShieldCheck, Lock, ArrowUpRight, Wrench } from "lucide-react";
 import { featuredContent, topicNames } from "./data/featuredContent";
 import { categoryVisuals, topicVisuals } from "./data/visuals";
 import { FeatureExperience, CategoryGallery } from "./VisualExperience";
@@ -29,6 +29,26 @@ const initialItems = [
   { id: "atlas", title: "Atlas Obscura", category: "curiosities", type: "Exploración", description: "Lugares, historias y curiosidades poco conocidas.", url: "https://www.atlasobscura.com/", tag: "Curiosidades" },
   { id: "teded", title: "TED-Ed", category: "curiosities", type: "Educación", description: "Videos animados y lecciones sobre ideas fascinantes.", url: "https://ed.ted.com/", tag: "Ideas" },
 ];
+
+const appLibrary = [
+  { name: "Everything", kind: "Búsqueda", description: "Buscador ultrarrápido de archivos para Windows.", url: "https://www.voidtools.com/", platform: "Windows" },
+  { name: "PowerToys", kind: "Productividad", description: "Utilidades de Microsoft para mejorar el flujo de trabajo.", url: "https://learn.microsoft.com/windows/powertoys/", platform: "Windows" },
+  { name: "ShareX", kind: "Captura", description: "Capturas, grabación de pantalla y automatización.", url: "https://getsharex.com/", platform: "Windows" },
+  { name: "Blender", kind: "Creatividad 3D", description: "Modelado, animación y renderizado 3D de código abierto.", url: "https://www.blender.org/download/", platform: "Windows · macOS · Linux" },
+  { name: "OBS Studio", kind: "Streaming", description: "Grabación y transmisión de video.", url: "https://obsproject.com/download", platform: "Windows · macOS · Linux" },
+  { name: "Steam", kind: "Juegos", description: "Cliente y tienda digital para descubrir e instalar juegos.", url: "https://store.steampowered.com/about/", platform: "Windows · macOS · Linux" },
+  { name: "Epic Games Launcher", kind: "Juegos", description: "Launcher de juegos, títulos gratuitos y biblioteca.", url: "https://store.epicgames.com/download", platform: "Windows · macOS" },
+  { name: "GOG GALAXY", kind: "Juegos", description: "Biblioteca y launcher para organizar tus juegos.", url: "https://www.gog.com/galaxy", platform: "Windows · macOS" }
+];
+const premiumPicks = [
+  { title: "Kit de descubrimiento digital", category: "Curaduría", description: "Herramientas, sitios y recursos seleccionados para explorar mejor internet." },
+  { title: "Radar de juegos indie", category: "Gaming", description: "Juegos independientes, demos y joyas poco conocidas." },
+  { title: "Cine de culto: rutas para explorar", category: "Cine", description: "Recorridos de películas por director, movimiento y temática." },
+  { title: "Laboratorio creativo", category: "Creatividad", description: "Recursos de diseño, 3D, arquitectura digital y herramientas creativas." },
+  { title: "Guías prácticas sin ruido", category: "Aprendizaje", description: "Tutoriales seleccionados y rutas de aprendizaje compactas." },
+  { title: "Archivo de hallazgos", category: "Curiosidades", description: "Historias, canales y proyectos sorprendentes seleccionados." }
+];
+
 const baseItems = [...initialItems, ...featuredContent];
 const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value));
 const readStorage = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
@@ -52,6 +72,7 @@ function App() {
   const [authMessage, setAuthMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({ title: "", url: "", category: "gaming", description: "" });
+  const [premiumOpen, setPremiumOpen] = useState(false);
 
   const loadCloudData = async (sessionUser) => {
     if (!supabase || !sessionUser) return;
@@ -177,8 +198,24 @@ function App() {
           <div className="card-footer"><span className="tag">{item.tag||"Comunidad"}</span><div className="card-actions"><button className={`favorite ${favorites.includes(item.id)?"favorited":""}`} onClick={()=>toggleFavorite(item.id)} aria-label="Favorito"><Heart size={17} fill={favorites.includes(item.id)?"currentColor":"none"}/></button><a className="visit" href={item.url} target="_blank" rel="noreferrer">{item.format === "video" ? "Ver videos" : "Visitar"} <ExternalLink size={14}/></a>{user&&item.created_by===user.id&&<button className="delete" onClick={()=>removeItem(item)} aria-label="Eliminar recurso"><X size={15}/></button>}</div></div>
         </article>;})}</div> : <div className="empty"><Search size={26}/><h3>No encontramos resultados</h3><p>Prueba con otra búsqueda o cambia los filtros.</p><button onClick={()=>{setQuery("");setCategory("all");setTopic("all");setType("all");setShowFavorites(false);}}>Limpiar filtros</button></div>}
       </section>
-    </main>
+    
+      <section className="app-library" id="aplicativos">
+        <div className="section-heading"><div><span className="eyebrow muted">HERRAMIENTAS SELECCIONADAS</span><h2>Aplicativos y juegos</h2><p className="section-subtitle">Descargas desde sus páginas oficiales. Evitamos instaladores de terceros y enlaces no verificados.</p></div><span className="result-count">{appLibrary.length} recursos</span></div>
+        <div className="app-grid">{appLibrary.map((app) => <article className="app-card" key={app.name}><div className="app-card-top"><span className="app-kind"><Wrench size={14}/>{app.kind}</span><span className="official-mark"><ShieldCheck size={13}/>Sitio oficial</span></div><h3>{app.name}</h3><p>{app.description}</p><div className="app-card-bottom"><span>{app.platform}</span><a href={app.url} target="_blank" rel="noopener noreferrer">Descargar <Download size={14}/></a></div></article>)}</div>
+      </section>
+      <section className="premium-section" id="premium">
+        <div className="premium-intro"><span className="premium-kicker"><Crown size={15}/> ENTERTAINMENT HUB PLUS</span><h2>Descubrimientos que <span>valen la pena.</span></h2><p>Una selección pequeña de contenido editorial y colecciones especiales. El catálogo gratuito seguirá siendo amplio y abierto.</p><div className="premium-price"><strong>S/ 9.90</strong><span>/ mes · cancela cuando quieras</span></div><button className="premium-cta" onClick={() => setPremiumOpen(true)}>Conocer Premium <ArrowUpRight size={17}/></button><small>Precio propuesto. La suscripción y los cobros aún no están habilitados.</small></div>
+        <div className="premium-grid">{premiumPicks.map((pick) => <button className="premium-card" key={pick.title} onClick={() => setPremiumOpen(true)}><span className="premium-card-top"><span>{pick.category}</span><Lock size={15}/></span><h3>{pick.title}</h3><p>{pick.description}</p><span className="premium-locked">Contenido Premium <Crown size={13}/></span></button>)}</div>
+      </section>
+</main>
     <footer><a className="brand small" href="#"><span className="brand-mark"><Sparkles size={15}/></span> entertainment<span className="brand-accent">hub</span></a><span>Descubre. Explora. Disfruta.</span><span>{isSupabaseConfigured ? "Sincronización con Supabase habilitada" : "Modo local: configura Supabase para sincronizar"}</span></footer>
+    {premiumOpen&&<div className="modal-backdrop" onMouseDown={(e)=>{if(e.target===e.currentTarget)setPremiumOpen(false);}}><div className="modal premium-modal">
+      <div className="modal-head"><div><span className="eyebrow muted"><Crown size={13}/> ENTERTAINMENT HUB PLUS</span><h2>Un extra para quienes exploran más</h2></div><button type="button" className="icon-button" onClick={()=>setPremiumOpen(false)}><X/></button></div>
+      <div className="premium-modal-price"><strong>S/ 9.90</strong><span>por mes</span></div><p>Incluye las seis colecciones Premium, nuevas selecciones editoriales cada mes y guías prácticas. El contenido gratuito seguirá disponible para todos.</p>
+      <ul><li>Curaduría mensual de herramientas y recursos</li><li>Selecciones de juegos indie y cine de culto</li><li>Laboratorio creativo y rutas de aprendizaje</li><li>Archivo de hallazgos actualizado</li></ul>
+      <div className="premium-notice">La pasarela de pago todavía no está conectada. Esta vista presenta el plan propuesto; no se realizará ningún cobro.</div>
+      <button className="add-button full" type="button" onClick={()=>setPremiumOpen(false)}>Entendido</button>
+    </div></div>}
     {authOpen&&<div className="modal-backdrop" onMouseDown={(e)=>{if(e.target===e.currentTarget)setAuthOpen(false);}}><form className="modal" onSubmit={submitAuth}>
       <div className="modal-head"><div><span className="eyebrow muted">TU CUENTA</span><h2>{authMode==="login"?"Iniciar sesión":"Crear cuenta"}</h2></div><button type="button" className="icon-button" onClick={()=>setAuthOpen(false)}><X/></button></div>
       <label>Correo electrónico<input type="email" required value={authForm.email} onChange={(e)=>setAuthForm({...authForm,email:e.target.value})} placeholder="correo@ejemplo.com"/></label>
