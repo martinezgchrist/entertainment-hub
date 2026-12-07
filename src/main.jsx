@@ -53,6 +53,88 @@ const baseItems = [...initialItems, ...featuredContent];
 const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value));
 const readStorage = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 
+
+function AdminDashboard() {
+  const [tab, setTab] = useState("overview");
+  const [users, setUsers] = useState([]);
+  const [resources, setResources] = useState([]);
+  const [subscriptions, setSubscriptions] = useState([]);
+  const [activity, setActivity] = useState([]);
+  const [stats, setStats] = useState({ users: 0, admins: 0, resources: 0, premium: 0 });
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+  const [filter, setFilter] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const load = async () => {
+    if (!supabase) return;
+    setLoading(true); setMessage("");
+    const [u,r,s,a] = await Promise.all([
+      supabase.from("profiles").select("id,email,role,created_at").order("created_at",{ascending:false}),
+      supabase.from("resources").select("id,title,category,type,description,url,created_by,created_at").order("created_at",{ascending:false}),
+      supabase.from("subscriptions").select("user_id,status,plan_amount,currency,current_period_end,created_at").order("created_at",{ascending:false}),
+      supabase.from("admin_activity").select("id,actor_email,action,target_email,details,created_at").order("created_at",{ascending:false}).limit(30)
+    ]);
+    const errors=[u,r,s,a].filter(x=>x.error);
+    if(errors.length) setMessage("Algunos módulos no pudieron cargarse: "+errors.map(x=>x.error.message).join(" · "));
+    const us=u.data||[], rs=r.data||[], ss=s.data||[];
+    setUsers(us); setResources(rs); setSubscriptions(ss); setActivity(a.data||[]);
+    setStats({users:us.length,admins:us.filter(x=>x.role==="admin").length,resources:rs.length,premium:ss.filter(x=>x.status==="authorized").length});
+    setLoading(false);
+  };
+  useEffect(()=>{load();},[]);
+  const setRole=async(id,role)=>{
+    if(!window.confirm("¿Confirmas cambiar el rol de esta cuenta a "+role+"?")) return;
+    setBusyId(id); setMessage("");
+    const {error}=await supabase.rpc("admin_set_user_role",{target_user_id:id,new_role:role});
+    if(error) setMessage("No se pudo cambiar el rol: "+error.message);
+    else {setUsers(v=>v.map(x=>x.id===id?{...x,role}:x));setMessage("Rol actualizado correctamente.");}
+    setBusyId("");
+  };
+  const editResource=async(item)=>{
+    const title=window.prompt("Nombre del recurso:",item.title); if(title===null)return;
+    const description=window.prompt("Descripción:",item.description||""); if(description===null)return;
+    const url=window.prompt("URL:",item.url); if(url===null)return;
+    try { const parsed=new URL(url); if(!["http:","https:"].includes(parsed.protocol)) throw new Error(); }
+    catch {setMessage("La URL debe comenzar con http:// o https://.");return;}
+    const {error}=await supabase.from("resources").update({title:title.trim(),description,url}).eq("id",item.id);
+    if(error)setMessage("No se pudo editar el recurso: "+error.message);
+    else {setResources(v=>v.map(x=>x.id===item.id?{...x,title:title.trim(),description,url}:x));setMessage("Recurso actualizado.");}
+  };
+  const deleteResource=async(item)=>{
+    if(!window.confirm('¿Eliminar "'+item.title+'" de la biblioteca? Esta acción no se puede deshacer.'))return;
+    const {error}=await supabase.from("resources").delete().eq("id",item.id);
+    if(error)setMessage("No se pudo eliminar: "+error.message);
+    else {setResources(v=>v.filter(x=>x.id!==item.id));setMessage("Recurso eliminado.");}
+  };
+  const filteredUsers=users.filter(x=>(x.email||"").toLowerCase().includes(filter.toLowerCase()));
+  const filteredResources=resources.filter(x=>(x.title+" "+x.category+" "+x.description).toLowerCase().includes(filter.toLowerCase()));
+  const date=(value)=>value?new Date(value).toLocaleString("es-PE",{dateStyle:"medium",timeStyle:"short"}):"—";
+  return <section className="admin-dashboard">
+    <div className="admin-hero"><div><span className="eyebrow muted">CENTRO DE CONTROL</span><h1>Administración</h1><p>Gestiona cuentas, biblioteca, membresías y actividad de Entertainment Hub.</p></div><button className="admin-refresh" onClick={load}><RefreshCw size={15}/> Actualizar datos</button></div>
+    {message&&<p className="admin-feedback" role="status">{message}</p>}
+    <div className="admin-stat-grid">
+      <article className="admin-stat"><span>Usuarios registrados</span><strong>{stats.users}</strong><small>Cuentas con perfil</small></article>
+      <article className="admin-stat"><span>Administradores</span><strong>{stats.admins}</strong><small>Acceso de control total</small></article>
+      <article className="admin-stat"><span>Recursos publicados</span><strong>{stats.resources}</strong><small>Elementos en la biblioteca</small></article>
+      <article className="admin-stat"><span>Premium activo</span><strong>{stats.premium}</strong><small>Suscripciones autorizadas</small></article>
+    </div>
+    <nav className="admin-tabs" aria-label="Módulos de administración">
+      {[["overview","Resumen"],["users","Usuarios y roles"],["resources","Biblioteca"],["subscriptions","Membresías"],["activity","Actividad"]].map(([id,label])=><button key={id} className={tab===id?"active":""} onClick={()=>{setTab(id);setFilter("");}}>{label}</button>)}
+    </nav>
+    {loading?<p className="admin-empty">Cargando información de la plataforma…</p>:<>
+      {tab==="overview"&&<div className="admin-overview-grid">
+        <section className="admin-section"><div className="admin-section-head"><div><h2>Estado de la plataforma</h2><p>Indicadores obtenidos de Supabase.</p></div><span className="admin-live"><i/> Conectado</span></div><div className="admin-overview-list"><div><span>Perfiles de usuario</span><strong>{stats.users}</strong></div><div><span>Recursos disponibles</span><strong>{stats.resources}</strong></div><div><span>Suscripciones registradas</span><strong>{subscriptions.length}</strong></div><div><span>Administradores activos</span><strong>{stats.admins}</strong></div></div></section>
+        <section className="admin-section"><div className="admin-section-head"><div><h2>Acciones disponibles</h2><p>Operaciones de administración actuales.</p></div></div><ul className="admin-action-list"><li>Asignar y retirar roles de administrador, editor y miembro</li><li>Marcar cuentas como suspendidas para restringir contribuciones</li><li>Editar y retirar recursos de la biblioteca</li><li>Consultar el estado de las membresías Premium</li><li>Revisar el registro de cambios administrativos</li></ul></section>
+      </div>}
+      {tab==="users"&&<section className="admin-section"><div className="admin-section-head"><div><h2>Usuarios y permisos</h2><p>Los cambios de rol se aplican mediante una función protegida en la base de datos.</p></div><span>{users.length} cuentas</span></div><input className="admin-search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Buscar por correo…"/><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Cuenta</th><th>Registro</th><th>Rol</th></tr></thead><tbody>{filteredUsers.map(x=><tr key={x.id}><td><strong>{x.email||"Sin correo"}</strong><small>{x.id}</small></td><td>{date(x.created_at)}</td><td><select value={x.role} disabled={busyId===x.id} onChange={e=>setRole(x.id,e.target.value)}><option value="admin">Administrador</option><option value="editor">Editor</option><option value="member">Miembro</option><option value="suspended">Suspendido</option></select></td></tr>)}</tbody></table>{!filteredUsers.length&&<p className="admin-empty">No hay cuentas que coincidan con la búsqueda.</p>}</div><p className="admin-note">La opción «Suspendido» bloquea nuevas contribuciones; no elimina la cuenta ni cierra su sesión de autenticación.</p></section>}
+      {tab==="resources"&&<section className="admin-section"><div className="admin-section-head"><div><h2>Moderación de biblioteca</h2><p>Edita o elimina recursos publicados por la comunidad y el equipo.</p></div><span>{resources.length} recursos</span></div><input className="admin-search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Buscar recurso, descripción o categoría…"/><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Recurso</th><th>Categoría</th><th>Fecha</th><th>Acciones</th></tr></thead><tbody>{filteredResources.map(x=><tr key={x.id}><td><strong>{x.title}</strong><small>{x.url}</small></td><td>{x.category}</td><td>{date(x.created_at)}</td><td><div className="admin-row-actions"><button onClick={()=>editResource(x)}>Editar</button><button className="danger" onClick={()=>deleteResource(x)}>Eliminar</button></div></td></tr>)}</tbody></table>{!filteredResources.length&&<p className="admin-empty">No hay recursos que coincidan.</p>}</div></section>}
+      {tab==="subscriptions"&&<section className="admin-section"><div className="admin-section-head"><div><h2>Membresías Premium</h2><p>Consulta el estado registrado por el backend de pagos. No se modifican cobros desde este panel.</p></div><span>{subscriptions.length} registros</span></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Usuario</th><th>Estado</th><th>Plan</th><th>Vigencia</th></tr></thead><tbody>{subscriptions.map(x=><tr key={x.user_id}><td>{users.find(u=>u.id===x.user_id)?.email||x.user_id}</td><td><span className={"admin-status "+x.status}>{x.status}</span></td><td>{x.currency} {Number(x.plan_amount||0).toFixed(2)}</td><td>{date(x.current_period_end)}</td></tr>)}</tbody></table>{!subscriptions.length&&<p className="admin-empty">Todavía no hay membresías registradas.</p>}</div></section>}
+      {tab==="activity"&&<section className="admin-section"><div className="admin-section-head"><div><h2>Registro de actividad</h2><p>Historial reciente de cambios de roles y moderación.</p></div><span>{activity.length} eventos</span></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Fecha</th><th>Responsable</th><th>Acción</th><th>Objetivo</th><th>Detalle</th></tr></thead><tbody>{activity.map(x=><tr key={x.id}><td>{date(x.created_at)}</td><td>{x.actor_email||"Sistema"}</td><td>{x.action}</td><td>{x.target_email||"—"}</td><td>{x.details||"—"}</td></tr>)}</tbody></table>{!activity.length&&<p className="admin-empty">El registro se llenará conforme se realicen acciones administrativas.</p>}</div></section>}
+    </>}
+    <div className="admin-role-guide"><div><strong>Administrador</strong><span>Control de usuarios, contenidos y configuración operativa.</span></div><div><strong>Editor</strong><span>Rol reservado para futuras herramientas editoriales.</span></div><div><strong>Miembro</strong><span>Explora, guarda favoritos y aporta recursos.</span></div><div><strong>Suspendido</strong><span>Puede iniciar sesión, pero no publicar contribuciones.</span></div></div>
+  </section>;
+}
+
 function App() {
   const [items, setItems] = useState(() => { const stored = readStorage("eh-items", []); const urls = new Set(stored.map((item) => item.url)); return [...stored, ...baseItems.filter((item) => !urls.has(item.url))]; });
   const [favorites, setFavorites] = useState(() => readStorage("eh-favorites", []));
@@ -250,6 +332,7 @@ function App() {
       </div>
     </header>
     <main>
+      {adminView ? <AdminDashboard /> : <>
       <FeatureExperience onExplore={(name) => { setCategory("all"); setTopic(name); document.querySelector(".discover")?.scrollIntoView({ behavior: "smooth" }); }} />
       <section className="intro-search"><div><span className="eyebrow muted">TU PUNTO DE ENCUENTRO DIGITAL</span><h2>¿Qué te gustaría descubrir?</h2></div><div className="search-wrap"><Search size={19}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Busca juegos, lore, tutoriales, arquitectura…" aria-label="Buscar recursos"/><kbd>⌘ K</kbd><button type="button" className={"voice-button " + (listening ? "recording" : "")} onClick={startVoiceSearch} title={listening ? "Detener búsqueda por voz" : "Buscar por voz"} aria-label="Buscar por voz">{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button></div>{voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}</section>
       <section className={"discover " + (contentView ? "content-open" : "")}>
@@ -326,6 +409,7 @@ function App() {
         <div className="premium-intro"><span className="premium-kicker"><Crown size={15}/> ENTERTAINMENT HUB PLUS</span><h2>Descubrimientos que <span>valen la pena.</span></h2><p>Una selección pequeña de contenido editorial y colecciones especiales. El catálogo gratuito seguirá siendo amplio y abierto.</p><div className="premium-price"><strong>S/ 9.90</strong><span>/ mes · cancela cuando quieras</span></div><button className="premium-cta" onClick={() => setPremiumOpen(true)}>{subscription?.status === "authorized" ? "Ya tienes Premium" : "Conocer Premium"} <ArrowUpRight size={17}/></button><small>Precio propuesto. La suscripción y los cobros aún no están habilitados.</small></div>
         <div className="premium-grid">{premiumPicks.map((pick) => <button className="premium-card" key={pick.title} onClick={() => setPremiumOpen(true)}><span className="premium-card-top"><span>{pick.category}</span><Lock size={15}/></span><h3>{pick.title}</h3><p>{pick.description}</p><span className="premium-locked">Contenido Premium <Crown size={13}/></span></button>)}</div>
       </section>
+      </>}
 </main>
     <footer><a className="brand small" href="#"><span className="brand-mark"><Sparkles size={15}/></span> entertainment<span className="brand-accent">hub</span></a><span>Descubre. Explora. Disfruta.</span><span>{isSupabaseConfigured ? "Sincronización con Supabase habilitada" : "Modo local: configura Supabase para sincronizar"}</span></footer>
     {premiumOpen&&<div className="modal-backdrop" onMouseDown={(e)=>{if(e.target===e.currentTarget)setPremiumOpen(false);}}><div className="modal premium-modal">
