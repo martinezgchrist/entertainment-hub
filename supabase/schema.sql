@@ -258,3 +258,73 @@ USING (
   auth.uid() = created_by
   AND NOT public.current_user_is_suspended()
 );
+
+
+-- CMS editorial: jerarquía de contenidos y rutas de aprendizaje.
+CREATE TABLE IF NOT EXISTS public.editorial_content (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  parent_id uuid REFERENCES public.editorial_content(id) ON DELETE CASCADE,
+  content_type text NOT NULL CHECK (content_type IN ('category','topic','subtopic','concept')),
+  title text NOT NULL,
+  summary text NOT NULL DEFAULT '',
+  body text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','review','published','archived')),
+  sort_order integer NOT NULL DEFAULT 0,
+  created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS editorial_content_parent_idx ON public.editorial_content(parent_id);
+CREATE INDEX IF NOT EXISTS editorial_content_status_idx ON public.editorial_content(status);
+ALTER TABLE public.editorial_content ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Published editorial content is public" ON public.editorial_content;
+CREATE POLICY "Published editorial content is public"
+ON public.editorial_content FOR SELECT USING (status = 'published');
+DROP POLICY IF EXISTS "Editors can read all editorial content" ON public.editorial_content;
+CREATE POLICY "Editors can read all editorial content"
+ON public.editorial_content FOR SELECT TO authenticated
+USING (EXISTS (SELECT 1 FROM public.profiles WHERE id=auth.uid() AND role IN ('admin','editor')));
+DROP POLICY IF EXISTS "Editors can insert editorial content" ON public.editorial_content;
+CREATE POLICY "Editors can insert editorial content"
+ON public.editorial_content FOR INSERT TO authenticated
+WITH CHECK (EXISTS (SELECT 1 FROM public.profiles WHERE id=auth.uid() AND role IN ('admin','editor')) AND created_by=auth.uid());
+DROP POLICY IF EXISTS "Editors can update editorial content" ON public.editorial_content;
+CREATE POLICY "Editors can update editorial content"
+ON public.editorial_content FOR UPDATE TO authenticated
+USING (EXISTS (SELECT 1 FROM public.profiles WHERE id=auth.uid() AND role IN ('admin','editor')))
+WITH CHECK (EXISTS (SELECT 1 FROM public.profiles WHERE id=auth.uid() AND role IN ('admin','editor')));
+DROP POLICY IF EXISTS "Admins can delete editorial content" ON public.editorial_content;
+CREATE POLICY "Admins can delete editorial content"
+ON public.editorial_content FOR DELETE TO authenticated
+USING (public.current_user_is_admin());
+
+CREATE TABLE IF NOT EXISTS public.learning_paths (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  title text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  category text NOT NULL CHECK (category IN ('gaming','movies','music','humor','tutorials','curiosities')),
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','review','published','archived')),
+  created_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.learning_paths ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Published learning paths are public" ON public.learning_paths;
+CREATE POLICY "Published learning paths are public"
+ON public.learning_paths FOR SELECT USING (status='published');
+DROP POLICY IF EXISTS "Editors can read all learning paths" ON public.learning_paths;
+CREATE POLICY "Editors can read all learning paths"
+ON public.learning_paths FOR SELECT TO authenticated
+USING (EXISTS (SELECT 1 FROM public.profiles WHERE id=auth.uid() AND role IN ('admin','editor')));
+DROP POLICY IF EXISTS "Editors can insert learning paths" ON public.learning_paths;
+CREATE POLICY "Editors can insert learning paths"
+ON public.learning_paths FOR INSERT TO authenticated
+WITH CHECK (EXISTS (SELECT 1 FROM public.profiles WHERE id=auth.uid() AND role IN ('admin','editor')) AND created_by=auth.uid());
+DROP POLICY IF EXISTS "Editors can update learning paths" ON public.learning_paths;
+CREATE POLICY "Editors can update learning paths"
+ON public.learning_paths FOR UPDATE TO authenticated
+USING (EXISTS (SELECT 1 FROM public.profiles WHERE id=auth.uid() AND role IN ('admin','editor')))
+WITH CHECK (EXISTS (SELECT 1 FROM public.profiles WHERE id=auth.uid() AND role IN ('admin','editor')));
+DROP POLICY IF EXISTS "Admins can delete learning paths" ON public.learning_paths;
+CREATE POLICY "Admins can delete learning paths" ON public.learning_paths
+FOR DELETE TO authenticated USING (public.current_user_is_admin());
