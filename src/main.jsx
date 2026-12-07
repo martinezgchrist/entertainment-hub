@@ -57,8 +57,14 @@ function App() {
       supabase.from("resources").select("*").order("created_at", { ascending: false }),
       supabase.from("favorites").select("resource_id").eq("user_id", sessionUser.id)
     ]);
-    if (!resourceError && resourceData) setItems(resourceData);
-    if (!favoriteError && favoriteData) setFavorites(favoriteData.map((row) => row.resource_id));
+    if (!resourceError && resourceData) {
+      const cloudUrls = new Set(resourceData.map((item) => item.url));
+      setItems([...resourceData, ...baseItems.filter((item) => !cloudUrls.has(item.url))]);
+    }
+    if (!favoriteError && favoriteData) {
+      const localFavorites = readStorage("eh-favorites", []).filter((id) => !isUuid(id));
+      setFavorites([...localFavorites, ...favoriteData.map((row) => row.resource_id)]);
+    }
   };
 
   useEffect(() => {
@@ -79,7 +85,7 @@ function App() {
 
   const persistLocalItems = (next) => { setItems(next); localStorage.setItem("eh-items", JSON.stringify(next)); };
   const toggleFavorite = async (id) => {
-    if (user && supabase) {
+    if (user && supabase && isUuid(id)) {
       const exists = favorites.includes(id);
       const result = exists
         ? await supabase.from("favorites").delete().eq("user_id", user.id).eq("resource_id", id)
@@ -94,14 +100,31 @@ function App() {
   };
   const visible = useMemo(() => items.filter((item) => {
     const matchesCategory = category === "all" || item.category === category;
-    const matchesQuery = `${item.title} ${item.description} ${item.tag || ""}`.toLowerCase().includes(query.toLowerCase());
-    return matchesCategory && matchesQuery && (type === "all" || item.type === type) && (!showFavorites || favorites.includes(item.id));
-  }), [items, category, query, type, showFavorites, favorites]);
-  const types = [...new Set(items.map((item) => item.type))];\n  const startVoiceSearch = () => {\n    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;\n    if (!SpeechRecognition) { setVoiceMessage("La búsqueda por voz no está disponible en este navegador. Prueba Chrome o Edge."); return; }\n    if (listening) { recognitionRef.current?.stop(); return; }\n    const recognition = new SpeechRecognition();\n    recognition.lang = "es-PE"; recognition.interimResults = true; recognition.continuous = false;\n    recognition.onstart = () => { setListening(true); setVoiceMessage("Te escucho…"); };\n    recognition.onresult = (event) => { const transcript = Array.from(event.results).map((result) => result[0].transcript).join(" "); setQuery(transcript); };\n    recognition.onerror = () => setVoiceMessage("No se pudo reconocer la voz. Puedes intentarlo nuevamente.");\n    recognition.onend = () => { setListening(false); setVoiceMessage(""); };\n    recognitionRef.current = recognition; recognition.start();\n  };\n  useEffect(() => {\n    const handleShortcut = (event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); document.querySelector(".search-wrap input")?.focus(); } };\n    window.addEventListener("keydown", handleShortcut); return () => window.removeEventListener("keydown", handleShortcut);\n  }, []);
+    const matchesQuery = `${item.title} ${item.description} ${item.tag || ""} ${item.topic || ""} ${item.type || ""}`.toLowerCase().includes(query.toLowerCase());
+    const matchesTopic = topic === "all" || item.topic === topic;
+    return matchesCategory && matchesTopic && matchesQuery && (type === "all" || item.type === type) && (!showFavorites || favorites.includes(item.id));
+  }), [items, category, topic, query, type, showFavorites, favorites]);
+  const types = [...new Set(items.map((item) => item.type))];
+  const startVoiceSearch = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) { setVoiceMessage("La búsqueda por voz no está disponible en este navegador. Prueba Chrome o Edge."); return; }
+    if (listening) { recognitionRef.current?.stop(); return; }
+    const recognition = new SpeechRecognition();
+    recognition.lang = "es-PE"; recognition.interimResults = true; recognition.continuous = false;
+    recognition.onstart = () => { setListening(true); setVoiceMessage("Te escucho…"); };
+    recognition.onresult = (event) => { const transcript = Array.from(event.results).map((result) => result[0].transcript).join(" "); setQuery(transcript); };
+    recognition.onerror = () => setVoiceMessage("No se pudo reconocer la voz. Puedes intentarlo nuevamente.");
+    recognition.onend = () => { setListening(false); setVoiceMessage(""); };
+    recognitionRef.current = recognition; recognition.start();
+  };
+  useEffect(() => {
+    const handleShortcut = (event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); document.querySelector(".search-wrap input")?.focus(); } };
+    window.addEventListener("keydown", handleShortcut); return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
 
   const submitAuth = async (event) => {
     event.preventDefault();
-    if (!supabase) return;
+    if (!supabase) { setAuthMessage("La conexión con Supabase aún no está disponible. Puedes explorar el contenido mientras se completa la configuración."); return; }
     setBusy(true); setAuthMessage("");
     const result = authMode === "login"
       ? await supabase.auth.signInWithPassword(authForm)
@@ -148,7 +171,8 @@ function App() {
       </section>
       <section className="discover">
         <div className="section-heading"><div><span className="eyebrow muted">EXPLORA A TU MANERA</span><h2>Descubre contenido</h2></div><span className="result-count">{visible.length} recursos</span></div>
-        <nav className="category-nav" aria-label="Categorías">{categories.map((entry) => { const Icon=entry.icon; return <button key={entry.id} className={`category-chip ${category===entry.id?"selected":""}`} onClick={()=>{setCategory(entry.id);setTopic("all");}}><Icon size={16}/>{entry.label}</button>; })}</nav>\n        <div className="topic-area"><span className="topic-label">TEMAS DESTACADOS</span><div className="topic-nav"><button className={`topic-chip ${topic==="all"?"selected":""}`} onClick={()=>setTopic("all")}>Todos los temas</button>{topicNames.map((name)=><button key={name} className={`topic-chip ${topic===name?"selected":""}`} onClick={()=>setTopic(topic===name?"all":name)}>{name}</button>)}</div></div>
+        <nav className="category-nav" aria-label="Categorías">{categories.map((entry) => { const Icon=entry.icon; return <button key={entry.id} className={`category-chip ${category===entry.id?"selected":""}`} onClick={()=>{setCategory(entry.id);setTopic("all");}}><Icon size={16}/>{entry.label}</button>; })}</nav>
+        <div className="topic-area"><span className="topic-label">TEMAS DESTACADOS</span><div className="topic-nav"><button className={`topic-chip ${topic==="all"?"selected":""}`} onClick={()=>setTopic("all")}>Todos los temas</button>{topicNames.map((name)=><button key={name} className={`topic-chip ${topic===name?"selected":""}`} onClick={()=>setTopic(topic===name?"all":name)}>{name}</button>)}</div></div>
         <div className="filters"><span>Filtrar por tipo</span><select value={type} onChange={(e)=>setType(e.target.value)}><option value="all">Todos los tipos</option>{types.map((t)=><option key={t}>{t}</option>)}</select>{showFavorites&&<button className="clear-filter" onClick={()=>setShowFavorites(false)}>Quitar filtro de favoritos <X size={14}/></button>}</div>
         {visible.length ? <div className="resource-grid">{visible.map((item)=>{const categoryInfo=categories.find((entry)=>entry.id===item.category);const Icon=categoryInfo?.icon||Sparkles;return <article className="resource-card" key={item.id}>
           <div className={`card-icon ${item.category}`}><Icon size={21}/></div><div className="card-meta"><span>{categoryInfo?.label||"Recurso"}</span><span className="dot">·</span><span>{item.type}</span></div><h3>{item.title}</h3><p>{item.description}</p>
