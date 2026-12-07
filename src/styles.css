@@ -106,4 +106,4 @@
 @keyframes orbFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-30px,-24px,0)}}
 @media(max-width:850px){.ambient-rings{right:-22%;opacity:.7}.ambient-wave{width:48%;right:3%}}
 @media(max-width:560px){.ambient-rings{width:360px;height:360px;right:-42%;top:43%;opacity:.55}.ambient-wave{width:58%;right:2%;bottom:14%;opacity:.32}.ambient-glow{width:280px;height:280px}.ambient-grid{background-size:38px 38px}}
-@media(prefers-reduced-motion:reduce){.ambient-backdrop,.ambient-glow,.ambient-rings i,.ambient-wave i,.ambient-orb{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.hero-backdrop,.ambient-glow,.ambient-rings i,.ambient-wave i,.ambient-orb{animation:none!important}}
