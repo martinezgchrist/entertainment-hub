@@ -406,7 +406,7 @@ function App() {
           <div className="resource-image" style={{ backgroundImage: 'linear-gradient(0deg, rgba(9,12,18,.78), rgba(9,12,18,.02)), url("' + (item.image || topicVisuals[item.topic] || categoryVisuals[item.category]?.image || categoryVisuals.all.image) + '")' }}><span className="image-category">{item.topic || categoryInfo?.label || "Descubre"}</span><span className="image-open"><ExternalLink size={15}/></span></div><div className="card-meta"><span>{categoryInfo?.label||"Recurso"}</span><span className="dot">·</span><span>{item.type}</span></div><h3>{item.title}</h3><p>{item.description}</p>
           <div className="card-footer"><span className="tag">{item.tag||"Comunidad"}</span><div className="card-actions"><button className={`favorite ${favorites.includes(item.id)?"favorited":""}`} onClick={()=>toggleFavorite(item.id)} aria-label="Favorito"><Heart size={17} fill={favorites.includes(item.id)?"currentColor":"none"}/></button><a className="visit" href={item.url} target="_blank" rel="noreferrer">{item.format === "video" ? "Ver videos" : "Visitar"} <ExternalLink size={14}/></a>{user&&item.created_by===user.id&&<button className="delete" onClick={()=>removeItem(item)} aria-label="Eliminar recurso"><X size={15}/></button>}</div></div>
         </article>;})}</div> : <div className="empty"><Search size={26}/><h3>No encontramos resultados</h3><p>Prueba con otra búsqueda o cambia los filtros.</p><button onClick={()=>{setQuery("");setCategory("all");setTopic("all");setType("all");setShowFavorites(false);}}>Limpiar filtros</button></div>)}
-        </>}}
+        </>}
       </section>
     
       {!contentView && <section className="app-library" id="aplicativos">
@@ -419,7 +419,7 @@ function App() {
       </section>}
       </>}
 </main>
-    <footer><a className="brand small" href="#"><span className="brand-mark"><Sparkles size={15}/></span> entertainment<span className="brand-accent">hub</span></a><span>Descubre. Explora. Disfruta.</span><span>{isSupabaseConfigured ? "Sincronización con Supabase habilitada" : "Modo local: configura Supabase para sincronizar"}</span></footer>
+    {!contentView && <footer><a className="brand small" href="#"><span className="brand-mark"><Sparkles size={15}/></span> entertainment<span className="brand-accent">hub</span></a><span>Descubre. Explora. Disfruta.</span><span>{isSupabaseConfigured ? "Sincronización con Supabase habilitada" : "Modo local: configura Supabase para sincronizar"}</span></footer>}
     {premiumOpen&&<div className="modal-backdrop" onMouseDown={(e)=>{if(e.target===e.currentTarget)setPremiumOpen(false);}}><div className="modal premium-modal">
       <div className="modal-head"><div><span className="eyebrow muted"><Crown size={13}/> ENTERTAINMENT HUB PLUS</span><h2>Un extra para quienes exploran más</h2></div><button type="button" className="icon-button" onClick={()=>setPremiumOpen(false)}><X/></button></div>
       <div className="premium-modal-price"><strong>S/ 9.90</strong><span>por mes</span></div><p>Incluye las seis colecciones Premium, nuevas selecciones editoriales cada mes y guías prácticas. El contenido gratuito seguirá disponible para todos.</p>
