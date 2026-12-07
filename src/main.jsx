@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Search, Heart, ExternalLink, Plus, X, Gamepad2, Clapperboard, Music2, Laugh, BookOpen, Lightbulb, Compass, Sparkles, LogIn, LogOut, Mic, MicOff, Download, Crown, ShieldCheck, Lock, ArrowUpRight, Wrench } from "lucide-react";
-import { featuredContent, topicFolders, topicResources } from "./data/featuredContent";
+import { featuredContent, topicFolders, topicResources, learningPaths } from "./data/featuredContent";
 import { categoryVisuals, topicVisuals } from "./data/visuals";
 import { FeatureExperience, CategoryGallery } from "./VisualExperience";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
@@ -61,6 +61,7 @@ function App() {
   const [query, setQuery] = useState("");
   const [topic, setTopic] = useState("all");
   const [openTopicFolder, setOpenTopicFolder] = useState("");
+  const [selectedLearningNode, setSelectedLearningNode] = useState(null);
   const [listening, setListening] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState("");
   const recognitionRef = React.useRef(null);
@@ -164,6 +165,8 @@ function App() {
   const selectedCategory = categories.find((entry) => entry.id === category);
   const availableTopics = [...new Set(items.filter((item) => (category === "all" || item.category === category) && !item.parentTopic).map((item) => item.topic).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
   const currentSubtopics = topicFolders[openTopicFolder] || [];
+  const activeLearningPath = learningPaths[(openTopicFolder ? openTopicFolder + " / " : "") + topic] || learningPaths[topic] || null;
+  const activeLearningNode = activeLearningPath?.modules.flatMap((module) => module.topics).find((node) => node[0] === selectedLearningNode) || null;
   const startVoiceSearch = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) { setVoiceMessage("La búsqueda por voz no está disponible en este navegador. Prueba Chrome o Edge."); return; }
@@ -245,8 +248,8 @@ function App() {
                         <span className="tree-branch">{openTopicFolder===name?"▾":"›"}</span><span>{name}</span>{topicFolders[name]?.length>0&&<small>{topicFolders[name].length}</small>}
                       </button>
                       {openTopicFolder===name&&topicFolders[name]?.length>0&&<div className="tree-subtopics">
-                        <button className={`tree-subtopic ${topic===name?"current":""}`} onClick={()=>setTopic(name)}>Ver todo: {name}</button>
-                        {topicFolders[name].map(child=><button key={child.name} className={`tree-subtopic ${topic===child.name?"current":""}`} onClick={()=>setTopic(child.name)}><span>—</span>{child.name}</button>)}
+                        <button className={`tree-subtopic ${topic===name?"current":""}`} onClick={()=>{setTopic(name);setSelectedLearningNode(null);}}>Ver todo: {name}</button>
+                        {topicFolders[name].map(child=><button key={child.name} className={`tree-subtopic ${topic===child.name?"current":""}`} onClick={()=>{setTopic(child.name);setSelectedLearningNode(null);}}><span>—</span>{child.name}</button>)}
                       </div>}
                     </div>)}
                   </div>}
@@ -260,10 +263,23 @@ function App() {
             <section className="right-topic-browser" aria-label="Temas y subtemas de la categoría">
               <div className="right-topic-heading"><div><span className="eyebrow muted">{openTopicFolder?"SUBTEMAS":"TEMAS DISPONIBLES"}</span><h4>{openTopicFolder || selectedCategory?.label || "Explora por categoría"}</h4><p>{openTopicFolder?"Selecciona un subtema para ver sus recursos.":"También puedes elegir los temas desde este panel."}</p></div>{openTopicFolder&&<button className="right-topic-reset" onClick={()=>{setOpenTopicFolder("");setTopic("all");}}>Ver todos los temas</button>}</div>
               <div className="right-topic-list">
-                {(openTopicFolder ? (topicFolders[openTopicFolder] || []).map(child=>({name:child.name,description:child.description,folder:false})) : [...new Set(items.filter(item=>(category==="all"||item.category===category)&&!item.parentTopic).map(item=>item.topic).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(name=>({name,description:topicFolders[name]?.length?`${topicFolders[name].length} grupos de subtemas`:"Ver recursos de este tema",folder:!!topicFolders[name]?.length}))).map(entry=><button key={entry.name} className={`right-topic-item ${topic===entry.name?"selected":""}`} onClick={()=>{setTopic(entry.name);if(entry.folder)setOpenTopicFolder(entry.name);else if(openTopicFolder)setOpenTopicFolder(openTopicFolder);}}><span className="right-topic-item-copy"><strong>{entry.name}</strong><small>{entry.description}</small></span><span className="right-topic-item-action">{entry.folder?"Explorar →": "Ver contenido →"}</span></button>)}
+                {(openTopicFolder ? (topicFolders[openTopicFolder] || []).map(child=>({name:child.name,description:child.description,folder:false})) : [...new Set(items.filter(item=>(category==="all"||item.category===category)&&!item.parentTopic).map(item=>item.topic).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es")).map(name=>({name,description:topicFolders[name]?.length?`${topicFolders[name].length} grupos de subtemas`:"Ver recursos de este tema",folder:!!topicFolders[name]?.length}))).map(entry=><button key={entry.name} className={`right-topic-item ${topic===entry.name?"selected":""}`} onClick={()=>{setTopic(entry.name);setSelectedLearningNode(null);if(entry.folder)setOpenTopicFolder(entry.name);else if(openTopicFolder)setOpenTopicFolder(openTopicFolder);}}><span className="right-topic-item-copy"><strong>{entry.name}</strong><small>{entry.description}</small></span><span className="right-topic-item-action">{entry.folder?"Explorar →": "Ver contenido →"}</span></button>)}
                 {!openTopicFolder&&category==="all"&&<span className="right-topic-hint">Selecciona una categoría en el panel izquierdo para ver su organización completa.</span>}
               </div>
               {topic!=="all" && (()=>{const links=topicResources[(openTopicFolder ? openTopicFolder + " / " : "") + topic] || topicResources[topic] || [];return <div className="learning-resources"><div className="learning-resources-heading"><div><span className="eyebrow muted">RECURSOS PARA APRENDER</span><h4>Explora este subtema</h4><p>Fuentes, documentación y material audiovisual seleccionado.</p></div><span className="resource-link-count">{links.length} recursos</span></div>{links.length ? <div className="learning-resource-grid">{links.map((resource,index)=><a className="learning-resource" href={resource[2]} key={resource[0]+"-"+index} target="_blank" rel="noreferrer"><span className="learning-resource-type">{resource[3]}</span><strong>{resource[0]}</strong><small>{resource[1]}</small><span className="learning-resource-open">Abrir recurso ↗</span></a>)}</div> : <p className="learning-empty">Estamos preparando fuentes específicas para este tema.</p>}</div>;})()}
+              {topic!=="all" && activeLearningPath && <section className="learning-journey" aria-label="Ruta de aprendizaje">
+                <div className="journey-heading"><div><span className="eyebrow muted">RUTA DE INVESTIGACIÓN</span><h4>Profundiza en {topic}</h4><p>{activeLearningPath.intro}</p></div><span className="journey-level">3 niveles · {activeLearningPath.modules.reduce((sum,module)=>sum+module.topics.length,0)} conceptos</span></div>
+                <div className="journey-goals"><strong>Al terminar podrás</strong>{activeLearningPath.goals.map(goal=><span key={goal}><i>✓</i>{goal}</span>)}</div>
+                <div className="journey-workspace">
+                  <nav className="journey-index" aria-label="Índice de contenidos">
+                    <div className="journey-index-title">ÍNDICE DEL TEMA</div>
+                    {activeLearningPath.modules.map((module,moduleIndex)=><div className="journey-module" key={module.title}><div className="journey-module-heading"><span>{String(moduleIndex+1).padStart(2,"0")}</span><div><strong>{module.title}</strong><small>{module.summary}</small></div></div>{module.topics.map((node,nodeIndex)=><button key={node[0]} className={"journey-node "+(selectedLearningNode===node[0]?"active":"")} onClick={()=>setSelectedLearningNode(node[0])}><span>{moduleIndex+1}.{nodeIndex+1}</span>{node[0]}</button>)}</div>)}
+                  </nav>
+                  <article className="journey-article">
+                    {activeLearningNode ? <><span className="eyebrow muted">CONCEPTO EN PROFUNDIDAD</span><h5>{activeLearningNode[0]}</h5><p>{activeLearningNode[1]}</p><div className="journey-note"><strong>Para investigar</strong><p>Relaciona este concepto con los demás elementos del tema. Contrasta la explicación con la documentación técnica y los ejemplos de los recursos enlazados.</p></div><button className="journey-clear" onClick={()=>setSelectedLearningNode(null)}>Volver a la visión general del tema</button></> : <><span className="eyebrow muted">INTRODUCCIÓN</span><h5>Comprende el tema antes de profundizar</h5><p>{activeLearningPath.intro}</p><div className="journey-article-block"><strong>Objetivos de aprendizaje</strong><ul>{activeLearningPath.goals.map(goal=><li key={goal}>{goal}</li>)}</ul></div><div className="journey-article-block"><strong>Cómo recorrer esta ruta</strong><p>Avanza por los módulos del índice. Cada concepto abre una explicación breve y te permite construir una comprensión progresiva del tema.</p></div></>}
+                  </article>
+                </div>
+              </section>}
             </section>
           </div>
         </div>
