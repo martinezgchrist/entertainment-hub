@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Search, Heart, ExternalLink, Plus, X, Gamepad2, Clapperboard, Music2, Laugh, BookOpen, Lightbulb, Compass, Sparkles, LogIn, LogOut, User } from "lucide-react";
+import { Search, Heart, ExternalLink, Plus, X, Gamepad2, Clapperboard, Music2, Laugh, BookOpen, Lightbulb, Compass, Sparkles, LogIn, LogOut, Mic, MicOff } from "lucide-react";
+import { featuredContent, topicNames } from "./data/featuredContent";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import "./styles.css";
 
@@ -26,14 +27,20 @@ const initialItems = [
   { id: "atlas", title: "Atlas Obscura", category: "curiosities", type: "Exploración", description: "Lugares, historias y curiosidades poco conocidas.", url: "https://www.atlasobscura.com/", tag: "Curiosidades" },
   { id: "teded", title: "TED-Ed", category: "curiosities", type: "Educación", description: "Videos animados y lecciones sobre ideas fascinantes.", url: "https://ed.ted.com/", tag: "Ideas" },
 ];
+const baseItems = [...initialItems, ...featuredContent];
+const isUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value));
 const readStorage = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 
 function App() {
-  const [items, setItems] = useState(() => readStorage("eh-items", initialItems));
+  const [items, setItems] = useState(() => readStorage("eh-items", baseItems));
   const [favorites, setFavorites] = useState(() => readStorage("eh-favorites", []));
   const [user, setUser] = useState(null);
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
+  const [topic, setTopic] = useState("all");
+  const [listening, setListening] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState("");
+  const recognitionRef = React.useRef(null);
   const [type, setType] = useState("all");
   const [showFavorites, setShowFavorites] = useState(false);
   const [modal, setModal] = useState(false);
@@ -90,7 +97,7 @@ function App() {
     const matchesQuery = `${item.title} ${item.description} ${item.tag || ""}`.toLowerCase().includes(query.toLowerCase());
     return matchesCategory && matchesQuery && (type === "all" || item.type === type) && (!showFavorites || favorites.includes(item.id));
   }), [items, category, query, type, showFavorites, favorites]);
-  const types = [...new Set(items.map((item) => item.type))];
+  const types = [...new Set(items.map((item) => item.type))];\n  const startVoiceSearch = () => {\n    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;\n    if (!SpeechRecognition) { setVoiceMessage("La búsqueda por voz no está disponible en este navegador. Prueba Chrome o Edge."); return; }\n    if (listening) { recognitionRef.current?.stop(); return; }\n    const recognition = new SpeechRecognition();\n    recognition.lang = "es-PE"; recognition.interimResults = true; recognition.continuous = false;\n    recognition.onstart = () => { setListening(true); setVoiceMessage("Te escucho…"); };\n    recognition.onresult = (event) => { const transcript = Array.from(event.results).map((result) => result[0].transcript).join(" "); setQuery(transcript); };\n    recognition.onerror = () => setVoiceMessage("No se pudo reconocer la voz. Puedes intentarlo nuevamente.");\n    recognition.onend = () => { setListening(false); setVoiceMessage(""); };\n    recognitionRef.current = recognition; recognition.start();\n  };\n  useEffect(() => {\n    const handleShortcut = (event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); document.querySelector(".search-wrap input")?.focus(); } };\n    window.addEventListener("keydown", handleShortcut); return () => window.removeEventListener("keydown", handleShortcut);\n  }, []);
 
   const submitAuth = async (event) => {
     event.preventDefault();
@@ -137,16 +144,16 @@ function App() {
         <div className="eyebrow"><span className="pulse"/> TU PUNTO DE ENCUENTRO DIGITAL</div>
         <h1>Todo el entretenimiento.<br/><span>En un solo lugar.</span></h1>
         <p>Descubre nuevos mundos, sonidos, historias e ideas. Explora lo que te gusta y encuentra algo nuevo.</p>
-        <div className="search-wrap"><Search size={19}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="¿Qué te gustaría descubrir hoy?" aria-label="Buscar recursos"/><kbd>⌘ K</kbd></div>
+        <div className="search-wrap"><Search size={19}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Busca juegos, lore, tutoriales, arquitectura…" aria-label="Buscar recursos"/><kbd>⌘ K</kbd><button type="button" className={`voice-button ${listening ? "recording" : ""}`} onClick={startVoiceSearch} title={listening ? "Detener búsqueda por voz" : "Buscar por voz"} aria-label="Buscar por voz">{listening ? <MicOff size={18}/> : <Mic size={18}/>}</button></div>{voiceMessage && <p className="voice-message" role="status">{voiceMessage}</p>}
       </section>
       <section className="discover">
         <div className="section-heading"><div><span className="eyebrow muted">EXPLORA A TU MANERA</span><h2>Descubre contenido</h2></div><span className="result-count">{visible.length} recursos</span></div>
-        <nav className="category-nav" aria-label="Categorías">{categories.map((entry) => { const Icon=entry.icon; return <button key={entry.id} className={`category-chip ${category===entry.id?"selected":""}`} onClick={()=>setCategory(entry.id)}><Icon size={16}/>{entry.label}</button>; })}</nav>
+        <nav className="category-nav" aria-label="Categorías">{categories.map((entry) => { const Icon=entry.icon; return <button key={entry.id} className={`category-chip ${category===entry.id?"selected":""}`} onClick={()=>{setCategory(entry.id);setTopic("all");}}><Icon size={16}/>{entry.label}</button>; })}</nav>\n        <div className="topic-area"><span className="topic-label">TEMAS DESTACADOS</span><div className="topic-nav"><button className={`topic-chip ${topic==="all"?"selected":""}`} onClick={()=>setTopic("all")}>Todos los temas</button>{topicNames.map((name)=><button key={name} className={`topic-chip ${topic===name?"selected":""}`} onClick={()=>setTopic(topic===name?"all":name)}>{name}</button>)}</div></div>
         <div className="filters"><span>Filtrar por tipo</span><select value={type} onChange={(e)=>setType(e.target.value)}><option value="all">Todos los tipos</option>{types.map((t)=><option key={t}>{t}</option>)}</select>{showFavorites&&<button className="clear-filter" onClick={()=>setShowFavorites(false)}>Quitar filtro de favoritos <X size={14}/></button>}</div>
         {visible.length ? <div className="resource-grid">{visible.map((item)=>{const categoryInfo=categories.find((entry)=>entry.id===item.category);const Icon=categoryInfo?.icon||Sparkles;return <article className="resource-card" key={item.id}>
           <div className={`card-icon ${item.category}`}><Icon size={21}/></div><div className="card-meta"><span>{categoryInfo?.label||"Recurso"}</span><span className="dot">·</span><span>{item.type}</span></div><h3>{item.title}</h3><p>{item.description}</p>
-          <div className="card-footer"><span className="tag">{item.tag||"Comunidad"}</span><div className="card-actions"><button className={`favorite ${favorites.includes(item.id)?"favorited":""}`} onClick={()=>toggleFavorite(item.id)} aria-label="Favorito"><Heart size={17} fill={favorites.includes(item.id)?"currentColor":"none"}/></button><a className="visit" href={item.url} target="_blank" rel="noreferrer">Visitar <ExternalLink size={14}/></a>{user&&item.created_by===user.id&&<button className="delete" onClick={()=>removeItem(item)} aria-label="Eliminar recurso"><X size={15}/></button>}</div></div>
-        </article>;})}</div> : <div className="empty"><Search size={26}/><h3>No encontramos resultados</h3><p>Prueba con otra búsqueda o cambia los filtros.</p><button onClick={()=>{setQuery("");setCategory("all");setType("all");setShowFavorites(false);}}>Limpiar filtros</button></div>}
+          <div className="card-footer"><span className="tag">{item.tag||"Comunidad"}</span><div className="card-actions"><button className={`favorite ${favorites.includes(item.id)?"favorited":""}`} onClick={()=>toggleFavorite(item.id)} aria-label="Favorito"><Heart size={17} fill={favorites.includes(item.id)?"currentColor":"none"}/></button><a className="visit" href={item.url} target="_blank" rel="noreferrer">{item.format === "video" ? "Ver videos" : "Visitar"} <ExternalLink size={14}/></a>{user&&item.created_by===user.id&&<button className="delete" onClick={()=>removeItem(item)} aria-label="Eliminar recurso"><X size={15}/></button>}</div></div>
+        </article>;})}</div> : <div className="empty"><Search size={26}/><h3>No encontramos resultados</h3><p>Prueba con otra búsqueda o cambia los filtros.</p><button onClick={()=>{setQuery("");setCategory("all");setTopic("all");setType("all");setShowFavorites(false);}}>Limpiar filtros</button></div>}
       </section>
     </main>
     <footer><a className="brand small" href="#"><span className="brand-mark"><Sparkles size={15}/></span> entertainment<span className="brand-accent">hub</span></a><span>Descubre. Explora. Disfruta.</span><span>{isSupabaseConfigured ? "Sincronización con Supabase habilitada" : "Modo local: configura Supabase para sincronizar"}</span></footer>
