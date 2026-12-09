@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { supabase } from "./lib/supabase";
-import { Plus, Pencil, Trash2, X, Save, Search, Filter } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Save, Search, Filter, ImagePlus, Video } from "lucide-react";
 
 const TYPES = [
   { value: "category", label: "Categoría", parent: null },
@@ -19,7 +19,7 @@ const EMPTY = {
   parent_id: "", status: "draft", sort_order: 0, metadata: {}
 };
 const slugify = value => value.toLowerCase().normalize("NFD")
-  .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  .replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export default function AdminEditorialManager({ items = [], onItemsChange, onMessage }) {
   const [form, setForm] = useState(EMPTY);
@@ -29,8 +29,10 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   const type = TYPES.find(x => x.value === form.content_type) || TYPES[0];
+  const metadata = form.metadata || {};
   const parentOptions = useMemo(
     () => items.filter(x => x.content_type === type.parent && x.id !== editingId)
       .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || a.title.localeCompare(b.title, "es")),
@@ -48,16 +50,41 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
 
   const label = value => TYPES.find(x => x.value === value)?.label || value;
   const parentName = item => items.find(x => x.id === item.parent_id)?.title || "Superior no disponible";
-  const startNew = () => { setEditingId(null); setForm({ ...EMPTY }); setOpen(true); };
+  const setMeta = (key, value) => setForm(current => ({
+    ...current, metadata: { ...(current.metadata || {}), [key]: value }
+  }));
+  const startNew = () => { setEditingId(null); setForm({ ...EMPTY, metadata: {} }); setOpen(true); };
   const startEdit = item => {
     setEditingId(item.id);
     setForm({ ...EMPTY, ...item, parent_id: item.parent_id || "", metadata: item.metadata || {} });
     setOpen(true);
   };
-  const changeType = value => setForm(current => ({
-    ...current, content_type: value, parent_id: "", sort_order: current.sort_order
-  }));
-  const closeForm = () => { setOpen(false); setEditingId(null); setForm({ ...EMPTY }); };
+  const changeType = value => setForm(current => ({ ...current, content_type: value, parent_id: "" }));
+  const closeForm = () => { setOpen(false); setEditingId(null); setForm({ ...EMPTY, metadata: {} }); };
+
+  const uploadMedia = async (event, kind) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !supabase) return;
+    const allowed = kind === "image" ? file.type.startsWith("image/") : file.type.startsWith("video/");
+    if (!allowed) return onMessage(kind === "image" ? "Selecciona un archivo de imagen." : "Selecciona un archivo de video.");
+    if (file.size > 50 * 1024 * 1024) return onMessage("El archivo supera el límite de 50 MB.");
+    setUploading(true);
+    const safeName = file.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-zA-Z0-9._-]/g, "-");
+    const path = (crypto.randomUUID?.() || Date.now().toString()) + "-" + safeName;
+    const { error } = await supabase.storage.from("editorial-media").upload(path, file, {
+      cacheControl: "3600", upsert: false, contentType: file.type
+    });
+    if (error) {
+      setUploading(false);
+      return onMessage("No se pudo subir el archivo. Verifica que ejecutaste la migración multimedia: " + error.message);
+    }
+    const { data } = supabase.storage.from("editorial-media").getPublicUrl(path);
+    setMeta(kind === "image" ? "image_url" : "video_url", data.publicUrl);
+    setMeta(kind === "image" ? "image_path" : "video_path", path);
+    setUploading(false);
+    onMessage(kind === "image" ? "Imagen subida correctamente." : "Video subido correctamente.");
+  };
 
   const save = async event => {
     event.preventDefault();
@@ -67,7 +94,6 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
     if (type.parent && !parentOptions.some(x => x.id === form.parent_id))
       return onMessage("El elemento superior no corresponde al nivel seleccionado.");
     if (!type.parent && form.parent_id) return onMessage("Las categorías no deben tener elemento superior.");
-
     const payload = {
       content_type: form.content_type,
       title: form.title.trim(),
@@ -103,9 +129,7 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
       }
       return false;
     });
-    const detail = descendants.length
-      ? " También se eliminarán " + descendants.length + " elemento(s) dependiente(s)."
-      : "";
+    const detail = descendants.length ? " También se eliminarán " + descendants.length + " elemento(s) dependiente(s)." : "";
     if (!window.confirm('¿Eliminar "' + item.title + '"?' + detail)) return;
     const { error } = await supabase.from("editorial_content").delete().eq("id", item.id);
     if (error) return onMessage("No se pudo eliminar: " + error.message);
@@ -123,7 +147,7 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
 
   return <section className="admin-section">
     <div className="admin-section-head">
-      <div><h2>Gestor editorial</h2><p>Administra la estructura de categorías, temas, subtemas y conceptos.</p></div>
+      <div><h2>Gestor editorial multimedia</h2><p>Crea artículos y organiza categorías, temas, subtemas y conceptos con imágenes y videos.</p></div>
       <span>{items.length} registros</span>
     </div>
     <div className="admin-toolbar editorial-toolbar">
@@ -135,7 +159,7 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
 
     {open && <form className="admin-editor-form" onSubmit={save}>
       <div className="admin-section-head">
-        <div><h3>{editingId ? "Editar contenido" : "Crear contenido"}</h3><p>La jerarquía es categoría → tema → subtema → concepto.</p></div>
+        <div><h3>{editingId ? "Editar contenido" : "Crear contenido"}</h3><p>Jerarquía: categoría → tema → subtema → concepto.</p></div>
         <button type="button" className="admin-icon-action" onClick={closeForm} aria-label="Cerrar"><X size={16}/></button>
       </div>
       <div className="admin-form-grid">
@@ -146,15 +170,27 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
         <label>Estado<select value={form.status} onChange={e => setForm(v => ({ ...v, status: e.target.value }))}>{STATUSES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
         <label>Orden de visualización<input type="number" value={form.sort_order} onChange={e => setForm(v => ({ ...v, sort_order: e.target.value }))}/></label>
         <label className="wide">Resumen<input value={form.summary} onChange={e => setForm(v => ({ ...v, summary: e.target.value }))} maxLength={500}/></label>
-        <label className="wide">Desarrollo<textarea rows="7" value={form.body} onChange={e => setForm(v => ({ ...v, body: e.target.value }))}/></label>
+        <label className="wide">Desarrollo del artículo<textarea rows="9" value={form.body} onChange={e => setForm(v => ({ ...v, body: e.target.value }))} placeholder="Escribe el contenido. Se respetarán los saltos de párrafo."/></label>
+        <div className="wide cms-media-editor">
+          <h4><ImagePlus size={16}/> Imagen de portada</h4>
+          <label>URL de imagen<input type="url" value={metadata.image_url || ""} onChange={e => setMeta("image_url", e.target.value)} placeholder="https://…"/></label>
+          <label className="cms-upload">Subir imagen (JPG, PNG, WEBP, GIF, AVIF)<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={e => uploadMedia(e, "image")}/></label>
+          {metadata.image_url && <img className="cms-media-preview" src={metadata.image_url} alt="Vista de imagen de portada"/>}
+          <h4><Video size={16}/> Video integrado</h4>
+          <label>URL de video (MP4, WebM o enlace de YouTube/Vimeo)<input type="url" value={metadata.video_url || ""} onChange={e => setMeta("video_url", e.target.value)} placeholder="https://…"/></label>
+          <label className="cms-upload">Subir video (MP4, WebM, MOV; máximo 50 MB)<input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e => uploadMedia(e, "video")}/></label>
+          {metadata.video_url && <p className="admin-note">Video asociado: {metadata.video_url}</p>}
+          {uploading && <p className="admin-note">Subiendo archivo…</p>}
+          <p className="admin-note">Los archivos se almacenan en Supabase Storage. Para videos grandes, es preferible usar un servicio de streaming y pegar su enlace.</p>
+        </div>
       </div>
-      <div className="admin-form-actions"><button type="button" className="secondary" onClick={closeForm}>Cancelar</button><button type="submit" disabled={saving}><Save size={14}/>{saving ? "Guardando…" : "Guardar contenido"}</button></div>
+      <div className="admin-form-actions"><button type="button" className="secondary" onClick={closeForm}>Cancelar</button><button type="submit" disabled={saving || uploading}><Save size={14}/>{saving ? "Guardando…" : uploading ? "Subiendo…" : "Guardar contenido"}</button></div>
     </form>}
 
     <div className="admin-table-wrap">
       <table className="admin-table"><thead><tr><th>Contenido</th><th>Nivel</th><th>Elemento superior</th><th>Orden</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>{filtered.map(item => <tr key={item.id}>
-          <td><strong>{item.title}</strong><small>{item.slug || item.summary || "Sin descripción"}</small></td>
+          <td><strong>{item.title}</strong><small>{item.slug || item.summary || "Sin descripción"}{item.metadata?.image_url ? " · Imagen" : ""}{item.metadata?.video_url ? " · Video" : ""}</small></td>
           <td>{label(item.content_type)}</td><td>{item.parent_id ? parentName(item) : "—"}</td><td>{item.sort_order ?? 0}</td>
           <td><select value={item.status} onChange={e => updateStatus(item, e.target.value)}>{STATUSES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></td>
           <td><div className="admin-row-actions"><button onClick={() => startEdit(item)}><Pencil size={13}/> Editar</button><button className="danger" onClick={() => remove(item)}><Trash2 size={13}/> Eliminar</button></div></td>
@@ -162,6 +198,6 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
       </table>
       {!filtered.length && <p className="admin-empty">No hay contenido que coincida con los filtros.</p>}
     </div>
-    <p className="admin-note">Los elementos publicados pueden mostrarse en la plataforma. Los borradores y contenidos en revisión permanecen en el entorno de gestión.</p>
+    <p className="admin-note">Los elementos publicados aparecen en las páginas públicas. Los borradores y contenidos en revisión permanecen en el panel de gestión.</p>
   </section>;
 }
