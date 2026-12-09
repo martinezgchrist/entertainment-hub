@@ -284,3 +284,7 @@ footer::before{content:"";position:absolute;top:-1px;left:0;right:0;height:1px;b
 .published-editorial-item>p,.published-editorial-body p{margin:7px 0;color:var(--muted,#a4adba);font-size:13px;line-height:1.7;white-space:pre-line}
 .published-editorial-body{margin-top:10px}
 @media(max-width:700px){.published-editorial{padding:16px}.published-editorial-list{grid-template-columns:1fr}}
+
+/* Monetization control */
+.monetization-stats{margin:18px 0 24px}.monetization-notice{border:1px solid #594b2b;background:#211d14;border-radius:10px;padding:17px 19px;margin:18px 0 25px;color:#e9dfc5}.monetization-notice p{color:#b8ae98;font-size:13px;line-height:1.65;margin:8px 0 0}.affiliate-head{margin-top:28px}.monetization-panel h3{font:600 18px 'Space Grotesk';margin:0}.monetization-panel .admin-section-head button{border:1px solid var(--line);background:#19202a;color:#dce2ed;border-radius:7px;padding:9px 12px;cursor:pointer}.monetization-panel button:disabled{opacity:.55;cursor:wait}
+@media(max-width:700px){.monetization-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.monetization-notice{padding:14px}}
