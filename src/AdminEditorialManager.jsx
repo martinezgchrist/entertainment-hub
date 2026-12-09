@@ -86,6 +86,43 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
     onMessage(kind === "image" ? "Imagen subida correctamente." : "Video subido correctamente.");
   };
 
+
+  const uploadGallery = async event => {
+    const files = Array.from(event.target.files || []);
+    event.target.value = "";
+    if (!files.length || !supabase) return;
+    const invalid = files.find(file => !file.type.startsWith("image/") || file.size > 50 * 1024 * 1024);
+    if (invalid) return onMessage("La galería solo admite imágenes de hasta 50 MB cada una.");
+    setUploading(true);
+    const uploaded = [];
+    for (const file of files) {
+      const safeName = file.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-zA-Z0-9._-]/g, "-");
+      const path = (crypto.randomUUID?.() || Date.now().toString()) + "-" + safeName;
+      const { error } = await supabase.storage.from("editorial-media").upload(path, file, {
+        cacheControl: "3600", upsert: false, contentType: file.type
+      });
+      if (error) {
+        setUploading(false);
+        return onMessage("No se pudo subir " + file.name + ": " + error.message);
+      }
+      const { data } = supabase.storage.from("editorial-media").getPublicUrl(path);
+      uploaded.push({ url: data.publicUrl, path, caption: file.name.replace(/\\.[^.]+$/, "") });
+    }
+    setMeta("gallery", [...(metadata.gallery || []), ...uploaded]);
+    setUploading(false);
+    onMessage(uploaded.length + " imagen(es) añadida(s) a la galería.");
+  };
+
+  const updateGalleryItem = (index, patch) => {
+    setMeta("gallery", (metadata.gallery || []).map((item, i) => i === index ? { ...item, ...patch } : item));
+  };
+  const removeGalleryItem = index => {
+    setMeta("gallery", (metadata.gallery || []).filter((_, i) => i !== index));
+  };
+  const insertAtEnd = snippet => setForm(current => ({
+    ...current, body: current.body ? current.body + "\\n\\n" + snippet : snippet
+  }));
+
   const save = async event => {
     event.preventDefault();
     if (!supabase) return onMessage("Supabase no está configurado.");
@@ -170,12 +207,26 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
         <label>Estado<select value={form.status} onChange={e => setForm(v => ({ ...v, status: e.target.value }))}>{STATUSES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
         <label>Orden de visualización<input type="number" value={form.sort_order} onChange={e => setForm(v => ({ ...v, sort_order: e.target.value }))}/></label>
         <label className="wide">Resumen<input value={form.summary} onChange={e => setForm(v => ({ ...v, summary: e.target.value }))} maxLength={500}/></label>
-        <label className="wide">Desarrollo del artículo<textarea rows="9" value={form.body} onChange={e => setForm(v => ({ ...v, body: e.target.value }))} placeholder="Escribe el contenido. Se respetarán los saltos de párrafo."/></label>
+        <div className="wide cms-longform-editor">
+          <label>Desarrollo del artículo<textarea rows="16" value={form.body} onChange={e => setForm(v => ({ ...v, body: e.target.value }))} placeholder="Redacta el artículo por secciones. Se admiten títulos con # y ##, listas con - y párrafos separados por líneas en blanco."/></label>
+          <div className="cms-editor-tools"><span>Insertar estructura:</span><button type="button" onClick={() => insertAtEnd("# Nuevo apartado")}>Título</button><button type="button" onClick={() => insertAtEnd("## Subapartado")}>Subtítulo</button><button type="button" onClick={() => insertAtEnd("- Elemento de lista")}>Lista</button><button type="button" onClick={() => insertAtEnd("> Cita destacada")}>Cita</button></div>
+          <p className="admin-note">Editor de texto enriquecido ligero: organiza el artículo con títulos, subtítulos, listas y citas. Puedes redactar artículos extensos sin límite artificial de longitud en este formulario.</p>
+        </div>
         <div className="wide cms-media-editor">
           <h4><ImagePlus size={16}/> Imagen de portada</h4>
           <label>URL de imagen<input type="url" value={metadata.image_url || ""} onChange={e => setMeta("image_url", e.target.value)} placeholder="https://…"/></label>
-          <label className="cms-upload">Subir imagen (JPG, PNG, WEBP, GIF, AVIF)<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={e => uploadMedia(e, "image")}/></label>
-          {metadata.image_url && <img className="cms-media-preview" src={metadata.image_url} alt="Vista de imagen de portada"/>}
+          <label className="cms-upload">Subir imagen de portada<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" onChange={e => uploadMedia(e, "image")}/></label>
+          <label>Texto alternativo de portada<input value={metadata.image_alt || ""} onChange={e => setMeta("image_alt", e.target.value)} placeholder="Descripción accesible de la imagen"/></label>
+          <label>Pie de foto<input value={metadata.image_caption || ""} onChange={e => setMeta("image_caption", e.target.value)} placeholder="Crédito o descripción breve"/></label>
+          <label className="cms-featured-toggle"><input type="checkbox" checked={Boolean(metadata.featured)} onChange={e => setMeta("featured", e.target.checked)}/> Destacar este contenido en la portada editorial</label>
+          {metadata.image_url && <img className="cms-media-preview" src={metadata.image_url} alt={metadata.image_alt || "Vista de imagen de portada"}/>}
+          <h4><ImagePlus size={16}/> Galería del artículo</h4>
+          <label className="cms-upload">Añadir varias imágenes a la galería<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple onChange={uploadGallery}/></label>
+          {(metadata.gallery || []).length > 0 && <div className="cms-gallery-manager">{metadata.gallery.map((image, index) => <div className="cms-gallery-row" key={image.path || image.url}>
+            <img src={image.url} alt={image.caption || "Imagen de galería"}/>
+            <label>Pie de imagen<input value={image.caption || ""} onChange={e => updateGalleryItem(index, { caption: e.target.value })}/></label>
+            <button type="button" className="danger" onClick={() => removeGalleryItem(index)}><Trash2 size={13}/> Quitar</button>
+          </div>)}</div>}
           <h4><Video size={16}/> Video integrado</h4>
           <label>URL de video (MP4, WebM o enlace de YouTube/Vimeo)<input type="url" value={metadata.video_url || ""} onChange={e => setMeta("video_url", e.target.value)} placeholder="https://…"/></label>
           <label className="cms-upload">Subir video (MP4, WebM, MOV; máximo 50 MB)<input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={e => uploadMedia(e, "video")}/></label>
@@ -190,7 +241,7 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
     <div className="admin-table-wrap">
       <table className="admin-table"><thead><tr><th>Contenido</th><th>Nivel</th><th>Elemento superior</th><th>Orden</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>{filtered.map(item => <tr key={item.id}>
-          <td><strong>{item.title}</strong><small>{item.slug || item.summary || "Sin descripción"}{item.metadata?.image_url ? " · Imagen" : ""}{item.metadata?.video_url ? " · Video" : ""}</small></td>
+          <td><strong>{item.title}</strong><small>{item.slug || item.summary || "Sin descripción"}{item.metadata?.image_url ? " · Imagen" : ""}{item.metadata?.video_url ? " · Video" : ""}{item.metadata?.gallery?.length ? " · " + item.metadata.gallery.length + " imágenes" : ""}{item.metadata?.featured ? " · Destacado" : ""}</small></td>
           <td>{label(item.content_type)}</td><td>{item.parent_id ? parentName(item) : "—"}</td><td>{item.sort_order ?? 0}</td>
           <td><select value={item.status} onChange={e => updateStatus(item, e.target.value)}>{STATUSES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></td>
           <td><div className="admin-row-actions"><button onClick={() => startEdit(item)}><Pencil size={13}/> Editar</button><button className="danger" onClick={() => remove(item)}><Trash2 size={13}/> Eliminar</button></div></td>
