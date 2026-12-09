@@ -19,7 +19,7 @@ const EMPTY = {
   parent_id: "", status: "draft", sort_order: 0, metadata: {}
 };
 const slugify = value => value.toLowerCase().normalize("NFD")
-  .replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export default function AdminEditorialManager({ items = [], onItemsChange, onMessage }) {
   const [form, setForm] = useState(EMPTY);
@@ -70,7 +70,7 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
     if (!allowed) return onMessage(kind === "image" ? "Selecciona un archivo de imagen." : "Selecciona un archivo de video.");
     if (file.size > 50 * 1024 * 1024) return onMessage("El archivo supera el límite de 50 MB.");
     setUploading(true);
-    const safeName = file.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-zA-Z0-9._-]/g, "-");
+    const safeName = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]/g, "-");
     const path = (crypto.randomUUID?.() || Date.now().toString()) + "-" + safeName;
     const { error } = await supabase.storage.from("editorial-media").upload(path, file, {
       cacheControl: "3600", upsert: false, contentType: file.type
@@ -96,7 +96,7 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
     setUploading(true);
     const uploaded = [];
     for (const file of files) {
-      const safeName = file.name.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-zA-Z0-9._-]/g, "-");
+      const safeName = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9._-]/g, "-");
       const path = (crypto.randomUUID?.() || Date.now().toString()) + "-" + safeName;
       const { error } = await supabase.storage.from("editorial-media").upload(path, file, {
         cacheControl: "3600", upsert: false, contentType: file.type
@@ -106,7 +106,7 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
         return onMessage("No se pudo subir " + file.name + ": " + error.message);
       }
       const { data } = supabase.storage.from("editorial-media").getPublicUrl(path);
-      uploaded.push({ url: data.publicUrl, path, caption: file.name.replace(/\\.[^.]+$/, "") });
+      uploaded.push({ url: data.publicUrl, path, caption: file.name.replace(/\.[^.]+$/, "") });
     }
     setMeta("gallery", [...(metadata.gallery || []), ...uploaded]);
     setUploading(false);
