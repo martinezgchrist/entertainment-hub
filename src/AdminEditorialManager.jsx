@@ -120,7 +120,7 @@ export default function AdminEditorialManager({ items = [], onItemsChange, onMes
     setMeta("gallery", (metadata.gallery || []).filter((_, i) => i !== index));
   };
   const insertAtEnd = snippet => setForm(current => ({
-    ...current, body: current.body ? current.body + "\\n\\n" + snippet : snippet
+    ...current, body: current.body ? current.body + "\n\n" + snippet : snippet
   }));
 
   const save = async event => {
